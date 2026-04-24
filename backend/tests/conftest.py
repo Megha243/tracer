@@ -100,10 +100,18 @@ def registered_user(client: TestClient, user_payload: dict) -> dict:
 
 @pytest.fixture()
 def auth_tokens(client: TestClient, registered_user: dict, user_payload: dict) -> dict:
-    """Logs in the registered user and returns the token pair."""
+    """Logs in the registered user and returns the token pair.
+
+    The login endpoint also sets auth cookies; we clear them on the client
+    so subsequent header-based tests are not accidentally authenticated
+    via the cookie jar.
+    """
     r = client.post(
         "/api/v1/auth/login",
         data={"username": user_payload["email"], "password": user_payload["password"]},
     )
     assert r.status_code == 200, r.text
-    return r.json()
+    tokens = r.json()
+    # Forget cookies so callers relying on header-only auth work as expected
+    client.cookies.clear()
+    return tokens
