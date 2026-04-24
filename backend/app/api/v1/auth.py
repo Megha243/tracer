@@ -1,11 +1,15 @@
 """Auth endpoints (v1): register, login, refresh, logout, me."""
 
-from fastapi import APIRouter, Depends, status
+from typing import Optional
+
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_current_user
+from app.core.security import clear_auth_cookies, set_auth_cookies
 from app.models.user import User
 from app.schemas.token import RefreshRequest, TokenPair
 from app.schemas.user import UserCreate, UserRead
@@ -31,19 +35,37 @@ async def register(data: UserCreate, db: AsyncSession = Depends(get_db)) -> User
     "/login", response_model=TokenPair, summary="Exchange credentials for tokens"
 )
 async def login(
+    response: Response,
     # OAuth2PasswordRequestForm expects form-encoded fields 'username' + 'password'.
     # We treat 'username' as the user's email so Swagger's Authorize dialog works.
     form: OAuth2PasswordRequestForm = Depends(),
     db: AsyncSession = Depends(get_db),
 ) -> TokenPair:
-    return await AuthService(db).login(email=form.username, password=form.password)
+    tokens = await AuthService(db).login(email=form.username, password=form.password)
+    # Also attach tokens as HttpOnly cookies so browsers can stay signed in
+    set_auth_cookies(response, tokens.access_token, tokens.refresh_token)
+    return tokens
 
 
 @router.post("/refresh", response_model=TokenPair, summary="Rotate a refresh token")
 async def refresh(
-    body: RefreshRequest, db: AsyncSession = Depends(get_db)
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+    # Accept the token from body OR cookie — body wins if both provided
+    body: Optional[RefreshRequest] = None,
+    cookie_refresh: Optional[str] = Cookie(
+        default=None, alias=settings.REFRESH_COOKIE_NAME
+    ),
 ) -> TokenPair:
-    return await AuthService(db).refresh(body.refresh_token)
+    token = (body.refresh_token if body else None) or cookie_refresh
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing refresh token"
+        )
+    tokens = await AuthService(db).refresh(token)
+    # Rotate the cookie values too
+    set_auth_cookies(response, tokens.access_token, tokens.refresh_token)
+    return tokens
 
 
 @router.post(
@@ -51,9 +73,20 @@ async def refresh(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Revoke a refresh token",
 )
-async def logout(body: RefreshRequest, db: AsyncSession = Depends(get_db)) -> None:
+async def logout(
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+    body: Optional[RefreshRequest] = None,
+    cookie_refresh: Optional[str] = Cookie(
+        default=None, alias=settings.REFRESH_COOKIE_NAME
+    ),
+) -> None:
     # Always 204 — we don't leak whether the token existed
-    await AuthService(db).logout(body.refresh_token)
+    token = (body.refresh_token if body else None) or cookie_refresh
+    if token:
+        await AuthService(db).logout(token)
+    # Clear cookies regardless, so the browser state is clean
+    clear_auth_cookies(response)
 
 
 @router.get("/me", response_model=UserRead, summary="Get the current user")
