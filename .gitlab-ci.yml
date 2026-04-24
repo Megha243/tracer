@@ -1,0 +1,65 @@
+  stages:
+    - lint
+    - build
+    - deploy
+    
+  default:
+    image: node:20
+    cache:
+      key:
+        files:
+          - frontend/package-lock.json
+      paths:
+        - frontend/node_modules
+
+  frontend-lint:
+    stage: lint
+    rules:
+      - changes:
+          - frontend/**/*
+          - .gitlab-ci.yml
+    script:
+      - cd frontend
+      - npm ci
+      - npm run lint
+
+  frontend-build:
+    stage: build
+    rules:
+      - changes:
+          - frontend/**/*
+          - .gitlab-ci.yml
+    script:
+      - cd frontend
+      - npm ci
+      - npm run build
+    artifacts:
+      paths:
+        - frontend/dist
+      expire_in: 1 week
+
+  frontend-deploy-preview:
+    stage: deploy
+    rules:
+      - if: $CI_COMMIT_BRANCH != "main"
+        changes:
+          - frontend/**/*
+    needs: [frontend-build]
+    script:
+      - npm install -g netlify-cli
+      - netlify deploy --dir=frontend/dist --site=$NETLIFY_SITE_ID--auth=$NETLIFY_AUTH_TOKEN
+    environment:
+      name: preview/$CI_COMMIT_REF_SLUG
+
+  frontend-deploy-prod:
+    stage: deploy
+    rules:
+      - if: $CI_COMMIT_BRANCH == "main"
+        changes:
+          - frontend/**/*
+    needs: [frontend-build]
+    script:
+      - npm install -g netlify-cli
+      - netlify deploy --prod --dir=frontend/dist--site=$NETLIFY_SITE_ID --auth=$NETLIFY_AUTH_TOKEN
+    environment:
+      name: production
