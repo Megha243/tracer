@@ -72,13 +72,13 @@ def run_migrations_offline() -> None:
 def do_run_migrations(connection: Connection) -> None:
     """Synchronous inner body executed inside ``connection.run_sync``.
 
-    ``render_as_batch=True`` enables SQLite-safe ALTER handling, which
-    lets the same migrations work on SQLite (dev) and Postgres (prod).
+    The runtime database is Postgres (Supabase), so we don't need
+    ``render_as_batch`` — that flag existed purely to emulate ALTER
+    TABLE for SQLite, which we no longer target.
     """
     context.configure(
         connection=connection,
         target_metadata=target_metadata,
-        render_as_batch=True,
     )
     with context.begin_transaction():
         context.run_migrations()
