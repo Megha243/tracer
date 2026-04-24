@@ -5,10 +5,11 @@ bcrypt>=4.1 broke passlib's version-detection shim.
 """
 
 from datetime import datetime, timedelta, timezone
-from typing import Any, Literal
+from typing import Any, Literal, cast
 from uuid import uuid4
 
 import bcrypt
+from fastapi import Response
 from jose import JWTError, jwt
 
 from app.core.config import settings
@@ -94,3 +95,45 @@ def decode_token(token: str, token_type: TokenType) -> dict[str, Any]:
     if payload.get("type") != token_type:
         raise JWTError("Invalid token type")
     return payload
+
+
+# ---------- Cookie helpers ----------
+def set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
+    """Attach access + refresh tokens as HttpOnly cookies."""
+    # Cast to the Literal type Starlette expects
+    samesite = cast(Literal["lax", "strict", "none"], settings.COOKIE_SAMESITE)
+    # HttpOnly prevents JS from reading the cookie (XSS protection)
+    response.set_cookie(
+        key=settings.ACCESS_COOKIE_NAME,
+        value=access_token,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        httponly=True,
+        secure=settings.COOKIE_SECURE,
+        samesite=samesite,
+        domain=settings.COOKIE_DOMAIN,
+        path="/",
+    )
+    response.set_cookie(
+        key=settings.REFRESH_COOKIE_NAME,
+        value=refresh_token,
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        httponly=True,
+        secure=settings.COOKIE_SECURE,
+        samesite=samesite,
+        domain=settings.COOKIE_DOMAIN,
+        path="/",
+    )
+
+
+def clear_auth_cookies(response: Response) -> None:
+    """Delete the auth cookies from the client."""
+    response.delete_cookie(
+        key=settings.ACCESS_COOKIE_NAME,
+        domain=settings.COOKIE_DOMAIN,
+        path="/",
+    )
+    response.delete_cookie(
+        key=settings.REFRESH_COOKIE_NAME,
+        domain=settings.COOKIE_DOMAIN,
+        path="/",
+    )
