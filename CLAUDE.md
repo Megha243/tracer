@@ -7,16 +7,48 @@ Guidance for Claude Code when working in this repository. This file is committed
 2-sprint group project. Minimal issue tracker with JWT auth, issues, comments, filters. Deployed to AWS with CI/CD via GitHub Actions.
 
 **Stack**
-- Backend: Django REST Framework + SimpleJWT, Postgres (SQLite for local if needed)
+- Backend: **FastAPI** + SQLAlchemy + Alembic, JWT via `python-jose`/`fastapi-jwt-auth` (team pick), Postgres (SQLite for local if needed), `pytest`
 - Frontend: React + TypeScript + Vite
 - Infra: S3/CloudFront (or Amplify) for SPA, Beanstalk/Lightsail (Docker) for API, RDS Postgres
 - CI/CD: GitHub Actions (backend `pytest`, frontend `npm run build`, manual approval for prod)
 
-> Note: existing scaffold has `alembic.ini` and FastAPI-style `.gitignore` entries. The spec is **DRF**. If you touch backend, confirm with the team before adding/removing framework files.
+> **Framework decision (2026-04-24):** the team chose **FastAPI**, not Django/DRF. Earlier drafts of this file said DRF — that is superseded. Treat any lingering DRF references as stale and fix them when you notice them.
+
+## Current State (snapshot — 2026-04-24)
+
+High-level view of what's actually in the repo right now. Update this when the answer to "what exists?" changes.
+
+- **Branch:** `dev` (active). Main is `main`.
+- **Backend (`backend/`):** FastAPI scaffold (`fastapi`, `uvicorn`, `sqlalchemy`, `alembic`, `psycopg2-binary`, `pytest` in `requirements.txt`). Layout: `app/{api,core,models,repositories,schemas,services}` + `main.py` + `alembic.ini`. JWT lib not yet pinned — add when auth work begins.
+- **Frontend (`frontend/`):** React 19 + TypeScript + Vite 8, `react-router-dom` v7, `axios`. Pages scaffolded under `src/pages/` (`Login`, `Register`, `Dashboard`, `IssueList`, `IssueDetail`, `CreateIssue`, `EditIssue`, `NotFound`) with routing in `src/routes/AppRoutes.tsx`. Linting via flat-config ESLint.
+- **Docs (`docs/`):** contains `HLD.md` and `LLD.md` only. **`docs/standards/` does not exist yet** even though this file treats it as source of truth — create it before relying on it, or flag the gap.
+- **Root README:** still default GitLab boilerplate; needs to be replaced with project-specific setup/demo instructions (per Acceptance Criteria).
+- **Uncommitted work:** dev branch has many modified files staged/unstaged across frontend and config — treat the working tree as in-flight, not a clean baseline.
+- **CI/CD:** no `.github/workflows/` yet. Outline below is the target, not the current state.
+- **Infra:** nothing deployed. AWS setup is still ahead on the two-week plan.
+
+## Change Log / Drift from Spec
+
+Track decisions and deviations from the original spec **here** so future sessions don't re-discover them. Append entries dated `YYYY-MM-DD`, newest on top. Keep each entry to 1–3 lines: what changed, why, and whether it's intentional or pending cleanup.
+
+**How Claude should use this section:**
+- Before acting, read this list so you don't fight a decision that was already made.
+- When you (or the user) make a change that conflicts with the spec above — different framework choice, renamed endpoint, skipped feature, swapped library, deviation from the two-week plan — add a line here as part of the same change.
+- When a drift item is reconciled (e.g., backend migrated to DRF), move the entry to a `### Resolved` subsection with the resolution date instead of deleting it.
+
+### Open drift
+
+- **2026-04-24 — `docs/standards/` directory missing.** CLAUDE.md references it as source of truth for coding/testing/security/git rules. Either create the standards files or stop citing them until they exist.
+- **2026-04-24 — Root `README.md` is GitLab default template.** Needs project-specific setup, env, deploy, and demo-credential sections before the project is demo-ready.
+- **2026-04-24 — JWT library not selected.** FastAPI has no built-in auth; pick one (`python-jose` + passlib, or `fastapi-users`) before starting auth work and pin it in `requirements.txt`.
+
+### Resolved
+
+- **2026-04-24 — Framework: FastAPI (not Django/DRF).** Team decision to keep the existing FastAPI scaffold and drop the earlier DRF direction. Spec, stack, API section, and commands updated in this file accordingly.
 
 ## Repo Layout
 
-- `backend/` — DRF API (`backend/app/`, `requirements.txt`)
+- `backend/` — FastAPI app (`backend/app/{api,core,models,repositories,schemas,services}`, `main.py`, `alembic.ini`, `requirements.txt`)
 - `frontend/` — React + TS + Vite (`frontend/src/`)
 - `docs/standards/` — team standards; **source of truth** for all code/process rules
 
@@ -43,7 +75,7 @@ If a user request conflicts with a standard, flag it and prefer the standard unl
 - **Filters:** `status`, `priority`, `assignee`, search by `title` (`q`)
 - **UI:** Login/Register, Issue List (with filters), Create/Edit Issue, Issue Detail (+comments)
 
-## API Surface (DRF)
+## API Surface (FastAPI)
 
 - `POST   /api/auth/register`
 - `POST   /api/auth/login` → `{access, refresh}`
@@ -57,13 +89,13 @@ Server-side validation required on all write endpoints.
 
 ## Architecture
 
-React SPA (S3/CloudFront or Amplify) → DRF API (Beanstalk/Lightsail, Docker) → RDS Postgres.
+React SPA (S3/CloudFront or Amplify) → FastAPI (Beanstalk/Lightsail, Docker) → RDS Postgres. SQLAlchemy models, Alembic migrations.
 
 ## Two-Week Plan
 
 1. Service & DB design
-2. Bootstrap & Auth: DRF + SimpleJWT, React+TS scaffold, Login/Register, backend auth tests
-3. Issues CRUD: models, viewsets, serializers; list/create/edit UI; tests
+2. Bootstrap & Auth: FastAPI + JWT, React+TS scaffold, Login/Register, backend auth tests
+3. Issues CRUD: SQLAlchemy models, Pydantic schemas, routers/services; list/create/edit UI; tests
 4. Comments + Filters: endpoints + UI; filters; search; tests
 5. CI/CD wiring: GitHub Actions (backend tests, frontend build), pre-commit, mypy
 6. AWS: SPA (S3+CloudFront or Amplify), staging API (EB/Lightsail)
@@ -106,8 +138,8 @@ Deploy workflow must include a **manual approval step** for prod.
 
 **Backend** (from `backend/`)
 - Install: `pip install -r requirements.txt`
-- Migrate: `python manage.py migrate`
-- Run: `python manage.py runserver`
+- Migrate: `alembic upgrade head`
+- Run: `uvicorn app.main:app --reload`
 - Test: `pytest -q`
 
 **Frontend** (from `frontend/`)
