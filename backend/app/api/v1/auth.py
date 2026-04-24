@@ -88,7 +88,9 @@ async def login(
 
 
 @router.post("/refresh", response_model=TokenPair, summary="Rotate a refresh token")
+@limiter.limit(settings.RATE_LIMIT_REFRESH)
 async def refresh(
+    request: Request,
     response: Response,
     db: AsyncSession = Depends(get_db),
     # Accept the token from body OR cookie — body wins if both provided
@@ -97,12 +99,25 @@ async def refresh(
         default=None, alias=settings.REFRESH_COOKIE_NAME
     ),
 ) -> TokenPair:
+    client_ip = request.client.host if request.client else "-"
     token = (body.refresh_token if body else None) or cookie_refresh
     if not token:
+        logger.warning("refresh failed ip=%s reason=missing_token", client_ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing refresh token"
         )
-    tokens = await AuthService(db).refresh(token)
+    try:
+        tokens = await AuthService(db).refresh(token)
+    except HTTPException as exc:
+        # Rotation storms and replay attempts show up as WARN with status=401
+        logger.warning(
+            "refresh failed ip=%s status=%s reason=%s",
+            client_ip,
+            exc.status_code,
+            exc.detail,
+        )
+        raise
+    logger.info("refresh ok ip=%s", client_ip)
     # Rotate the cookie values too
     set_auth_cookies(response, tokens.access_token, tokens.refresh_token)
     return tokens
