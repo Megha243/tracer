@@ -23,6 +23,19 @@ from app.models import Base
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 
 
+@pytest.fixture(autouse=True)
+def _reset_rate_limiter():
+    """Clear slowapi's per-process counters before every test.
+
+    The limiter lives on app.state and its storage is module-level, so
+    without a reset the 5/minute login limit would bleed across tests.
+    """
+    storage = getattr(app.state.limiter, "_storage", None)
+    if storage is not None and hasattr(storage, "reset"):
+        storage.reset()
+    yield
+
+
 @pytest.fixture(scope="session")
 def event_loop() -> Generator[asyncio.AbstractEventLoop, None, None]:
     """Session-scoped event loop so async fixtures can share it."""

@@ -326,3 +326,103 @@ class TestCookieAuth:
         # producing a 401 (proves body path is taken first)
         r = client.post(REFRESH_URL, json={"refresh_token": "garbage"})
         assert r.status_code == 401
+
+
+# ---------- Rate limiting + logging ----------
+
+
+class TestRateLimiting:
+    """Confirms slowapi's @limiter.limit decorators actually fire and that
+    the 429 response body is JSON-shaped as we expect."""
+
+    def test_login_rate_limit_triggers_429(self, client, registered_user, user_payload):
+        # Default limit is 5/minute — the 6th call within a test must 429.
+        # Each failed attempt uses wrong password so we don't accidentally
+        # succeed and skip the limiter path.
+        bad = {"username": user_payload["email"], "password": "wrong"}
+        for _ in range(5):
+            r = client.post(LOGIN_URL, data=bad)
+            assert r.status_code == 401, r.text
+        r = client.post(LOGIN_URL, data=bad)
+        assert r.status_code == 429
+        assert "rate limit" in r.text.lower()
+
+    def test_register_rate_limit_triggers_429(self, client):
+        # Default limit is 10/hour. Use 11 distinct payloads so each
+        # request reaches the endpoint body (not short-circuited by
+        # a 400 "email already registered").
+        for i in range(10):
+            r = client.post(
+                REGISTER_URL,
+                json={
+                    "email": f"user{i}@example.com",
+                    "username": f"user{i}",
+                    "password": "supersecret",
+                },
+            )
+            assert r.status_code == 201, r.text
+        r = client.post(
+            REGISTER_URL,
+            json={
+                "email": "user99@example.com",
+                "username": "user99",
+                "password": "supersecret",
+            },
+        )
+        assert r.status_code == 429
+
+    def test_request_id_header_always_present(self, client):
+        """Every response — success or error — must carry X-Request-ID."""
+        r = client.get("/health")
+        assert r.status_code == 200
+        rid = r.headers.get("X-Request-ID")
+        assert rid and len(rid) >= 8
+
+    def test_request_id_echoes_incoming(self, client):
+        """An incoming X-Request-ID header is trusted and echoed back."""
+        r = client.get("/health", headers={"X-Request-ID": "trace-abc-123"})
+        assert r.headers.get("X-Request-ID") == "trace-abc-123"
+
+
+class TestAuthLogging:
+    """Confirms the auth endpoints emit the expected log lines so
+    ops-style alerting (e.g. failed-login storms) has something to latch
+    onto."""
+
+    def test_login_success_logged(self, client, registered_user, user_payload, caplog):
+        import logging
+
+        with caplog.at_level(logging.INFO, logger="app.api.v1.auth"):
+            r = client.post(
+                LOGIN_URL,
+                data={
+                    "username": user_payload["email"],
+                    "password": user_payload["password"],
+                },
+            )
+        assert r.status_code == 200
+        messages = [rec.getMessage() for rec in caplog.records]
+        assert any("login ok" in m and user_payload["email"] in m for m in messages)
+
+    def test_login_failure_logged_as_warning(
+        self, client, registered_user, user_payload, caplog
+    ):
+        import logging
+
+        with caplog.at_level(logging.WARNING, logger="app.api.v1.auth"):
+            r = client.post(
+                LOGIN_URL,
+                data={"username": user_payload["email"], "password": "nope"},
+            )
+        assert r.status_code == 401
+        warnings = [rec for rec in caplog.records if rec.levelno == logging.WARNING]
+        assert any("login failed" in rec.getMessage() for rec in warnings)
+
+    def test_register_success_logged(self, client, user_payload, caplog):
+        import logging
+
+        with caplog.at_level(logging.INFO, logger="app.api.v1.auth"):
+            r = client.post(REGISTER_URL, json=user_payload)
+        assert r.status_code == 201
+        messages = [rec.getMessage() for rec in caplog.records]
+        assert any("register ok" in m for m in messages)
