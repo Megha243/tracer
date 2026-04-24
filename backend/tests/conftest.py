@@ -1,0 +1,109 @@
+"""Test suite configuration.
+
+Uses a fresh in-memory SQLite database per test so tests are fully
+isolated and don't touch the dev tracer.db file.
+"""
+
+import asyncio
+from typing import AsyncGenerator, Generator
+
+import pytest
+import pytest_asyncio
+from fastapi.testclient import TestClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from app.core.database import get_db
+from app.main import app
+from app.models import Base
+
+
+# One async engine per test — each uses its own in-memory SQLite
+# StaticPool is required so the same connection is reused (in-memory DBs
+# vanish when their connection closes).
+TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
+
+
+@pytest.fixture(scope="session")
+def event_loop() -> Generator[asyncio.AbstractEventLoop, None, None]:
+    """Session-scoped event loop so async fixtures can share it."""
+    loop = asyncio.new_event_loop()
+    yield loop
+    loop.close()
+
+
+@pytest_asyncio.fixture()
+async def test_engine():
+    """Fresh engine + schema for every test."""
+    from sqlalchemy.pool import StaticPool
+
+    engine = create_async_engine(
+        TEST_DATABASE_URL,
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    # Create all tables from ORM metadata (no Alembic needed for tests)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    yield engine
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+    await engine.dispose()
+
+
+@pytest_asyncio.fixture()
+async def db_session(test_engine) -> AsyncGenerator[AsyncSession, None]:
+    """AsyncSession bound to the per-test engine."""
+    TestingSessionLocal = async_sessionmaker(
+        bind=test_engine, class_=AsyncSession, expire_on_commit=False, autoflush=False
+    )
+    async with TestingSessionLocal() as session:
+        yield session
+
+
+@pytest.fixture()
+def client(test_engine) -> Generator[TestClient, None, None]:
+    """TestClient with get_db overridden to use the per-test engine."""
+    TestingSessionLocal = async_sessionmaker(
+        bind=test_engine, class_=AsyncSession, expire_on_commit=False, autoflush=False
+    )
+
+    async def override_get_db() -> AsyncGenerator[AsyncSession, None]:
+        async with TestingSessionLocal() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = override_get_db
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+# ---------- Convenience fixtures ----------
+
+
+@pytest.fixture()
+def user_payload() -> dict:
+    """Valid registration payload."""
+    return {
+        "email": "alice@example.com",
+        "username": "alice",
+        "password": "supersecret",
+    }
+
+
+@pytest.fixture()
+def registered_user(client: TestClient, user_payload: dict) -> dict:
+    """Registers a user and returns the API response body."""
+    r = client.post("/api/v1/auth/register", json=user_payload)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+@pytest.fixture()
+def auth_tokens(client: TestClient, registered_user: dict, user_payload: dict) -> dict:
+    """Logs in the registered user and returns the token pair."""
+    r = client.post(
+        "/api/v1/auth/login",
+        data={"username": user_payload["email"], "password": user_payload["password"]},
+    )
+    assert r.status_code == 200, r.text
+    return r.json()
