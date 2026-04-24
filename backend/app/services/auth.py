@@ -130,11 +130,18 @@ class AuthService:
         token_hash = _hash_token(refresh_token)
         db_token = await self.refresh_tokens.get_by_hash(token_hash)
 
+        # Normalise expiry to aware-UTC: SQLite stores DATETIME without tz info
+        # so values come back naive. We assume stored values are UTC (set by us).
+        if db_token is not None:
+            exp = db_token.expires_at
+            if exp.tzinfo is None:
+                exp = exp.replace(tzinfo=timezone.utc)
+        else:
+            exp = None
+
         # The DB is the source of truth for revocation status.
         if (
-            db_token is None
-            or db_token.revoked
-            or db_token.expires_at < datetime.now(timezone.utc)
+            db_token is None or db_token.revoked or exp < datetime.now(timezone.utc)  # type: ignore[operator]
         ):
             raise HTTPException(
                 status.HTTP_401_UNAUTHORIZED,
