@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     # Token bucket-style expressions per slowapi syntax: "<n>/<period>"
     RATE_LIMIT_LOGIN: str = "5/minute"
     RATE_LIMIT_REGISTER: str = "10/hour"
+    # Refresh is hit on every access-token expiry; keep generous but bounded
+    RATE_LIMIT_REFRESH: str = "20/minute"
     # Kill-switch for the limiter (useful in tests)
     RATE_LIMIT_ENABLED: bool = True
 
