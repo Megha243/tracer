@@ -371,6 +371,19 @@ class TestRateLimiting:
         )
         assert r.status_code == 429
 
+    def test_refresh_rate_limit_triggers_429(self, client):
+        # Default limit is 20/minute. Each call with a garbage token 401s
+        # from the service layer, but the limiter runs FIRST so after 20
+        # attempts the 21st becomes a 429 regardless of token validity.
+        payload = {"refresh_token": "garbage"}
+        for _ in range(20):
+            r = client.post(REFRESH_URL, json=payload)
+            # 401 from auth, not yet limited
+            assert r.status_code == 401, r.text
+        r = client.post(REFRESH_URL, json=payload)
+        assert r.status_code == 429
+        assert "rate limit" in r.text.lower()
+
     def test_request_id_header_always_present(self, client):
         """Every response — success or error — must carry X-Request-ID."""
         r = client.get("/health")
@@ -426,3 +439,23 @@ class TestAuthLogging:
         assert r.status_code == 201
         messages = [rec.getMessage() for rec in caplog.records]
         assert any("register ok" in m for m in messages)
+
+    def test_refresh_success_logged(self, client, auth_tokens, caplog):
+        import logging
+
+        with caplog.at_level(logging.INFO, logger="app.api.v1.auth"):
+            r = client.post(
+                REFRESH_URL, json={"refresh_token": auth_tokens["refresh_token"]}
+            )
+        assert r.status_code == 200
+        messages = [rec.getMessage() for rec in caplog.records]
+        assert any("refresh ok" in m for m in messages)
+
+    def test_refresh_failure_logged_as_warning(self, client, caplog):
+        import logging
+
+        with caplog.at_level(logging.WARNING, logger="app.api.v1.auth"):
+            r = client.post(REFRESH_URL, json={"refresh_token": "garbage"})
+        assert r.status_code == 401
+        warnings = [rec for rec in caplog.records if rec.levelno == logging.WARNING]
+        assert any("refresh failed" in rec.getMessage() for rec in warnings)
