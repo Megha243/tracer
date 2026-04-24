@@ -28,6 +28,16 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
+    # Cookie settings for access/refresh tokens
+    ACCESS_COOKIE_NAME: str = "access_token"
+    REFRESH_COOKIE_NAME: str = "refresh_token"
+    # Secure=True requires HTTPS; set False for local http dev
+    COOKIE_SECURE: bool = False
+    # SameSite: 'lax' | 'strict' | 'none'. 'none' REQUIRES Secure=True.
+    COOKIE_SAMESITE: str = "lax"
+    # Restrict cookie to this path; empty string -> whole site
+    COOKIE_DOMAIN: str | None = None
+
     # NoDecode: accept comma-separated string, we parse in _split_cors below
     BACKEND_CORS_ORIGINS: Annotated[List[str], NoDecode] = Field(default_factory=list)
 
