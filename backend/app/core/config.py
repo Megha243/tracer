@@ -41,6 +41,18 @@ class Settings(BaseSettings):
     # NoDecode: accept comma-separated string, we parse in _split_cors below
     BACKEND_CORS_ORIGINS: Annotated[List[str], NoDecode] = Field(default_factory=list)
 
+    # Rate limiting — slowapi backed by Redis in prod, in-memory fallback in dev.
+    # If REDIS_URL is unset we fall back to 'memory://' so local dev Just Works.
+    REDIS_URL: str | None = None
+    # Token bucket-style expressions per slowapi syntax: "<n>/<period>"
+    RATE_LIMIT_LOGIN: str = "5/minute"
+    RATE_LIMIT_REGISTER: str = "10/hour"
+    # Kill-switch for the limiter (useful in tests)
+    RATE_LIMIT_ENABLED: bool = True
+
+    # Logging — stdlib logging level name (DEBUG, INFO, WARNING, ERROR)
+    LOG_LEVEL: str = "INFO"
+
     @field_validator("BACKEND_CORS_ORIGINS", mode="before")
     @classmethod
     def _split_cors(cls, v):
