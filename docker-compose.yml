@@ -1,0 +1,55 @@
+# ---------------------------------------------------------------------------
+# Tracer — local development compose
+#
+# One service only: the FastAPI backend. The database is Supabase (managed,
+# shared across the team); we intentionally don't run Postgres locally, so
+# the whole team works against the same data.
+#
+# Usage:
+#   docker compose up --build         # first run / after requirements change
+#   docker compose up                 # subsequent runs
+#   docker compose logs -f backend    # tail server logs
+#   docker compose down               # stop & remove container
+#
+# Production note: this file favours DX (bind mount + --reload) over
+# production fidelity. For deployment, build the image with
+# `docker build -t tracer-backend ./backend` and run it via your
+# orchestrator of choice (Render/Fly.io/ECS/etc.) — no compose needed.
+# ---------------------------------------------------------------------------
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: tracer-backend:dev
+    container_name: tracer-backend
+    # Reads DATABASE_URL, SECRET_KEY, etc. from backend/.env.
+    # That file is gitignored; copy backend/.env.example and fill in secrets.
+    env_file:
+      - ./backend/.env
+    ports:
+      # Host port 8080 -> container 8000. Port 8000 is often taken by
+      # other local services; bump the host side here if 8080 clashes too.
+      - "8080:8000"
+    # Bind-mount the source tree so uvicorn --reload picks up edits without
+    # rebuilding the image. The venv inside the image (/opt/venv) is not
+    # shadowed because we only mount the `app/` and `alembic/` folders.
+    volumes:
+      - ./backend/app:/app/app:ro
+      - ./backend/alembic:/app/alembic:ro
+      - ./backend/alembic.ini:/app/alembic.ini:ro
+    # Override the image's CMD to enable hot-reload for dev.
+    command: >
+      uvicorn app.main:app
+      --host 0.0.0.0
+      --port 8000
+      --reload
+      --reload-dir /app/app
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/docs"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
