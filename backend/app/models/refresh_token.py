@@ -26,12 +26,8 @@ class RefreshToken(Base, TimestampMixin):
         GUID, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     # SHA-256 hex digest of the JWT, NOT the JWT itself — a DB leak is not replayable
-    token_hash: Mapped[str] = mapped_column(
-        String(128), unique=True, index=True, nullable=False
-    )
-    expires_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
+    token_hash: Mapped[str] = mapped_column(String(128), unique=True, index=True, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     # Flipped true on rotation (refresh) or explicit logout
     revoked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 

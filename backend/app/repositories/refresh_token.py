@@ -15,9 +15,7 @@ class RefreshTokenRepository:
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
 
-    async def create(
-        self, *, user_id: UUID, token_hash: str, expires_at: datetime
-    ) -> RefreshToken:
+    async def create(self, *, user_id: UUID, token_hash: str, expires_at: datetime) -> RefreshToken:
         """Persist a refresh-token record (hash only, never the JWT itself)."""
         rt = RefreshToken(user_id=user_id, token_hash=token_hash, expires_at=expires_at)
         self.db.add(rt)
@@ -33,19 +31,13 @@ class RefreshTokenRepository:
     async def revoke(self, token_hash: str) -> None:
         """Mark a token revoked (idempotent; no-op on unknown hashes)."""
         stmt = (
-            update(RefreshToken)
-            .where(RefreshToken.token_hash == token_hash)
-            .values(revoked=True)
+            update(RefreshToken).where(RefreshToken.token_hash == token_hash).values(revoked=True)
         )
         await self.db.execute(stmt)
         await self.db.commit()
 
     async def revoke_all_for_user(self, user_id: UUID) -> None:
         """Revoke every active refresh token for a user (e.g. 'log out all devices')."""
-        stmt = (
-            update(RefreshToken)
-            .where(RefreshToken.user_id == user_id)
-            .values(revoked=True)
-        )
+        stmt = update(RefreshToken).where(RefreshToken.user_id == user_id).values(revoked=True)
         await self.db.execute(stmt)
         await self.db.commit()
