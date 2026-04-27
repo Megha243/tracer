@@ -5,7 +5,7 @@ isolated and don't touch the dev tracer.db file.
 """
 
 import asyncio
-from typing import AsyncGenerator, Generator
+from collections.abc import AsyncGenerator, Generator
 
 import pytest
 import pytest_asyncio
@@ -15,7 +15,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from app.core.database import get_db
 from app.main import app
 from app.models import Base
-
 
 # One async engine per test — each uses its own in-memory SQLite
 # StaticPool is required so the same connection is reused (in-memory DBs

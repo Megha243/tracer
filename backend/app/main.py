@@ -14,7 +14,6 @@ from app.core.config import settings
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.core.rate_limit import limiter
 
-
 # Configure root logger before anything else so imports below log correctly
 configure_logging()
 

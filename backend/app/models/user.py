@@ -12,6 +12,8 @@ from app.models.base import GUID, Base, TimestampMixin
 
 # TYPE_CHECKING avoids a runtime circular import while keeping type hints
 if TYPE_CHECKING:
+    from app.models.comment import Comment
+    from app.models.issue import Issue
     from app.models.refresh_token import RefreshToken
 
 
@@ -22,12 +24,8 @@ class User(Base, TimestampMixin):
 
     # UUID PK so IDs are safe to expose in URLs/tokens (no enumeration leak)
     id: Mapped[UUID] = mapped_column(GUID, primary_key=True, default=uuid4)
-    email: Mapped[str] = mapped_column(
-        String(255), unique=True, index=True, nullable=False
-    )
-    username: Mapped[str] = mapped_column(
-        String(50), unique=True, index=True, nullable=False
-    )
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    username: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
     # bcrypt hash — never expose in API responses
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     # Soft-disable flag: denies login without losing FK-linked data
@@ -36,7 +34,19 @@ class User(Base, TimestampMixin):
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     # cascade delete-orphan wipes sessions when the user is removed
-    refresh_tokens: Mapped[list["RefreshToken"]] = relationship(
+    refresh_tokens: Mapped[list[RefreshToken]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan",
     )
+    # Issues where this user is the assignee (FK ondelete=SET NULL -> survives user delete)
+    assigned_issues: Mapped[list[Issue]] = relationship(
+        back_populates="assignee",
+        foreign_keys="Issue.assignee_id",
+    )
+    # Issues this user authored (FK ondelete=RESTRICT -> cannot delete user while they own issues)
+    created_issues: Mapped[list[Issue]] = relationship(
+        back_populates="creator",
+        foreign_keys="Issue.created_by",
+    )
+    # Comments this user authored (FK ondelete=SET NULL)
+    comments: Mapped[list[Comment]] = relationship(back_populates="author")

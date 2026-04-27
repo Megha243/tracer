@@ -9,6 +9,7 @@ from app.models.base import GUID, Base
 
 if TYPE_CHECKING:
     from app.models.issue import Issue
+    from app.models.user import User
 
 
 class Comment(Base):
@@ -33,3 +34,6 @@ class Comment(Base):
     )
 
     issue: Mapped["Issue"] = relationship(back_populates="comments")
+    author: Mapped["User | None"] = relationship(
+        back_populates="comments", lazy="joined"
+    )

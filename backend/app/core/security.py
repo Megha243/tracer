@@ -4,7 +4,7 @@ We call the ``bcrypt`` package directly rather than via passlib because
 bcrypt>=4.1 broke passlib's version-detection shim.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, cast
 from uuid import uuid4
 
@@ -13,7 +13,6 @@ from fastapi import Response
 from jose import JWTError, jwt
 
 from app.core.config import settings
-
 
 # bcrypt silently truncates/raises past 72 bytes — clamp for consistency
 _BCRYPT_MAX_BYTES = 72
@@ -46,7 +45,7 @@ def _create_token(
     extra_claims: dict[str, Any] | None = None,
 ) -> tuple[str, str, datetime]:
     """Build a signed JWT; return (token, jti, expires_at)."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expires_at = now + expires_delta
     jti = str(uuid4())
     payload: dict[str, Any] = {

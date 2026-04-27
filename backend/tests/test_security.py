@@ -1,6 +1,6 @@
 """Unit tests for app.core.security (hashing + JWT helpers)."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from jose import JWTError, jwt
@@ -13,7 +13,6 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
-
 
 # ---------- Password hashing ----------
 
@@ -63,7 +62,7 @@ class TestAccessToken:
         assert payload["sub"] == "user-123"
         assert payload["type"] == "access"
         assert payload["jti"] == jti
-        assert exp > datetime.now(timezone.utc)
+        assert exp > datetime.now(UTC)
 
     def test_access_token_rejected_as_refresh(self):
         token, _, _ = create_access_token("user-123")
@@ -79,7 +78,7 @@ class TestAccessToken:
 
     def test_expired_token_rejected(self):
         # Build a token whose exp is already in the past
-        past = int((datetime.now(timezone.utc) - timedelta(minutes=1)).timestamp())
+        past = int((datetime.now(UTC) - timedelta(minutes=1)).timestamp())
         expired = jwt.encode(
             {"sub": "u", "type": "access", "exp": past, "iat": past - 60, "jti": "x"},
             settings.SECRET_KEY,
@@ -95,7 +94,7 @@ class TestAccessToken:
                 "sub": "u",
                 "type": "access",
                 "exp": int(
-                    (datetime.now(timezone.utc) + timedelta(minutes=5)).timestamp()
+                    (datetime.now(UTC) + timedelta(minutes=5)).timestamp()
                 ),
             },
             settings.REFRESH_SECRET_KEY,
@@ -112,7 +111,7 @@ class TestRefreshToken:
         assert payload["sub"] == "user-xyz"
         assert payload["type"] == "refresh"
         assert payload["jti"] == jti
-        assert exp > datetime.now(timezone.utc)
+        assert exp > datetime.now(UTC)
 
     def test_refresh_token_rejected_as_access(self):
         token, _, _ = create_refresh_token("user-xyz")

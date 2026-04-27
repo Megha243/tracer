@@ -1,7 +1,6 @@
 """Auth endpoints (v1): register, login, refresh, logout, me."""
 
 import logging
-from typing import Optional
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
@@ -16,7 +15,6 @@ from app.models.user import User
 from app.schemas.token import RefreshRequest, TokenPair
 from app.schemas.user import UserCreate, UserRead
 from app.services.auth import AuthService
-
 
 logger = logging.getLogger(__name__)
 
@@ -94,8 +92,8 @@ async def refresh(
     response: Response,
     db: AsyncSession = Depends(get_db),
     # Accept the token from body OR cookie — body wins if both provided
-    body: Optional[RefreshRequest] = None,
-    cookie_refresh: Optional[str] = Cookie(
+    body: RefreshRequest | None = None,
+    cookie_refresh: str | None = Cookie(
         default=None, alias=settings.REFRESH_COOKIE_NAME
     ),
 ) -> TokenPair:
@@ -131,8 +129,8 @@ async def refresh(
 async def logout(
     response: Response,
     db: AsyncSession = Depends(get_db),
-    body: Optional[RefreshRequest] = None,
-    cookie_refresh: Optional[str] = Cookie(
+    body: RefreshRequest | None = None,
+    cookie_refresh: str | None = Cookie(
         default=None, alias=settings.REFRESH_COOKIE_NAME
     ),
 ) -> None:

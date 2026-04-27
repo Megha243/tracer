@@ -8,7 +8,6 @@ from fastapi import APIRouter
 
 from app.api.v1 import auth
 
-
 api_router = APIRouter()
 
 # Register feature routers here
