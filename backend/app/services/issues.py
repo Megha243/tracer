@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+from uuid import UUID
+
+from fastapi import HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.issue import Issue
+from app.models.user import User
+from app.repositories.issue import IssueRepository
+from app.schemas.issue import IssueCreate, IssueUpdate
+
+
+class IssueService:
+    def __init__(self, db: AsyncSession):
+        self.db = db
+        self.repo = IssueRepository(db)
+
+    async def create(self, *, data: IssueCreate, current_user: User) -> Issue:
+        issue = Issue(
+            title=data.title,
+            description=data.description,
+            status=data.status.value,
+            priority=data.priority.value,
+            assignee_id=data.assignee_id,
+            created_by=current_user.id,
+        )
+        return await self.repo.create(issue=issue)
+
+    async def get(self, *, issue_id: int) -> Issue:
+        issue = await self.repo.get_by_id(issue_id)
+        if issue is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Issue not found")
+        return issue
+
+    async def list(
+        self,
+        *,
+        status: str | None,
+        priority: str | None,
+        assignee_id: UUID | None,
+        q: str | None,
+        offset: int,
+        limit: int,
+    ) -> list[Issue]:
+        return await self.repo.list(
+            status=status,
+            priority=priority,
+            assignee_id=assignee_id,
+            q=q,
+            offset=offset,
+            limit=limit,
+        )
+
+    async def update(self, *, issue_id: int, data: IssueUpdate) -> Issue:
+        issue = await self.get(issue_id=issue_id)
+
+        if data.title is not None:
+            issue.title = data.title
+        if data.description is not None:
+            issue.description = data.description
+        if data.status is not None:
+            issue.status = data.status.value
+        if data.priority is not None:
+            issue.priority = data.priority.value
+        if data.assignee_id is not None:
+            issue.assignee_id = data.assignee_id
+
+        return await self.repo.update(issue=issue)
+
+    async def delete(self, *, issue_id: int) -> None:
+        issue = await self.get(issue_id=issue_id)
+        await self.repo.delete(issue=issue)

@@ -86,9 +86,7 @@ def decode_token(token: str, token_type: TokenType) -> dict[str, Any]:
 
     Raises jose.JWTError on expiry, bad signature, tampering, or type mismatch.
     """
-    secret = (
-        settings.SECRET_KEY if token_type == "access" else settings.REFRESH_SECRET_KEY
-    )
+    secret = settings.SECRET_KEY if token_type == "access" else settings.REFRESH_SECRET_KEY
     payload = jwt.decode(token, secret, algorithms=[settings.ALGORITHM])
     # Prevent an access token being accepted where refresh is expected (or vice-versa)
     if payload.get("type") != token_type:

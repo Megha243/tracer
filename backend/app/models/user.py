@@ -24,12 +24,8 @@ class User(Base, TimestampMixin):
 
     # UUID PK so IDs are safe to expose in URLs/tokens (no enumeration leak)
     id: Mapped[UUID] = mapped_column(GUID, primary_key=True, default=uuid4)
-    email: Mapped[str] = mapped_column(
-        String(255), unique=True, index=True, nullable=False
-    )
-    username: Mapped[str] = mapped_column(
-        String(50), unique=True, index=True, nullable=False
-    )
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    username: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
     # bcrypt hash — never expose in API responses
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     # Soft-disable flag: denies login without losing FK-linked data

@@ -93,9 +93,7 @@ class TestAccessToken:
             {
                 "sub": "u",
                 "type": "access",
-                "exp": int(
-                    (datetime.now(UTC) + timedelta(minutes=5)).timestamp()
-                ),
+                "exp": int((datetime.now(UTC) + timedelta(minutes=5)).timestamp()),
             },
             settings.REFRESH_SECRET_KEY,
             algorithm=settings.ALGORITHM,

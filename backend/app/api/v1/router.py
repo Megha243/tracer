@@ -6,9 +6,10 @@ mount them all at once.
 
 from fastapi import APIRouter
 
-from app.api.v1 import auth
+from app.api.v1 import auth, issues
 
 api_router = APIRouter()
 
 # Register feature routers here
 api_router.include_router(auth.router)
+api_router.include_router(issues.router)

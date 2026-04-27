@@ -53,9 +53,7 @@ async def register(
     return user
 
 
-@router.post(
-    "/login", response_model=TokenPair, summary="Exchange credentials for tokens"
-)
+@router.post("/login", response_model=TokenPair, summary="Exchange credentials for tokens")
 @limiter.limit(settings.RATE_LIMIT_LOGIN)
 async def login(
     request: Request,
@@ -67,9 +65,7 @@ async def login(
 ) -> TokenPair:
     client_ip = request.client.host if request.client else "-"
     try:
-        tokens = await AuthService(db).login(
-            email=form.username, password=form.password
-        )
+        tokens = await AuthService(db).login(email=form.username, password=form.password)
     except HTTPException as exc:
         # WARN so failed-login storms surface in aggregated logs
         logger.warning(
@@ -93,9 +89,7 @@ async def refresh(
     db: AsyncSession = Depends(get_db),
     # Accept the token from body OR cookie — body wins if both provided
     body: RefreshRequest | None = None,
-    cookie_refresh: str | None = Cookie(
-        default=None, alias=settings.REFRESH_COOKIE_NAME
-    ),
+    cookie_refresh: str | None = Cookie(default=None, alias=settings.REFRESH_COOKIE_NAME),
 ) -> TokenPair:
     client_ip = request.client.host if request.client else "-"
     token = (body.refresh_token if body else None) or cookie_refresh
@@ -130,9 +124,7 @@ async def logout(
     response: Response,
     db: AsyncSession = Depends(get_db),
     body: RefreshRequest | None = None,
-    cookie_refresh: str | None = Cookie(
-        default=None, alias=settings.REFRESH_COOKIE_NAME
-    ),
+    cookie_refresh: str | None = Cookie(default=None, alias=settings.REFRESH_COOKIE_NAME),
 ) -> None:
     # Always 204 — we don't leak whether the token existed
     token = (body.refresh_token if body else None) or cookie_refresh
