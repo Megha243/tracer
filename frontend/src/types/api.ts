@@ -2,10 +2,11 @@ export type IssueStatus = "open" | "in_progress" | "closed" | "to_do";
 export type IssuePriority = "low" | "medium" | "high" | "critical";
 
 export interface User {
-  id: number;
+  id: string;
   email: string;
   username: string;
   is_active: boolean;
+  is_verified: boolean;
   created_at: string;
 }
 
@@ -66,20 +67,21 @@ export interface CommentCreateRequest {
 }
 
 export interface LoginRequest {
-  username: string;
+  email: string;
   password: string;
 }
 
-export interface LoginResponse {
-  access: string;
+export interface TokenPair {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
 }
+
+export type LoginResponse = TokenPair;
+export type RefreshResponse = TokenPair;
 
 export interface RegisterRequest {
   email: string;
   username: string;
   password: string;
-}
-
-export interface RefreshResponse {
-  access: string;
 }

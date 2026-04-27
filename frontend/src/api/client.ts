@@ -4,7 +4,7 @@ import type { AxiosError, InternalAxiosRequestConfig } from "axios";
 import type { RefreshResponse } from "../types/api";
 import { tokenStore } from "./tokenStore";
 
-const baseURL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api";
+const baseURL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 
 export const api = axios.create({
   baseURL,
@@ -30,8 +30,8 @@ async function refreshAccessToken(): Promise<string | null> {
       null,
       { withCredentials: true },
     );
-    tokenStore.set(data.access);
-    return data.access;
+    tokenStore.set(data.access_token);
+    return data.access_token;
   } catch {
     tokenStore.clear();
     return null;

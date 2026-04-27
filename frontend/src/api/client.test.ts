@@ -53,7 +53,11 @@ describe("api client — 401 auto-refresh", () => {
       }),
       http.post(`${API_BASE}/auth/refresh`, () => {
         refreshCalls += 1;
-        return HttpResponse.json({ access: "fresh" });
+        return HttpResponse.json({
+          access_token: "fresh",
+          refresh_token: "fresh-r",
+          token_type: "bearer",
+        });
       }),
     );
 
@@ -81,7 +85,11 @@ describe("api client — 401 auto-refresh", () => {
       }),
       http.post(`${API_BASE}/auth/refresh`, () => {
         refreshCalls += 1;
-        return HttpResponse.json({ access: "fresh" });
+        return HttpResponse.json({
+          access_token: "fresh",
+          refresh_token: "fresh-r",
+          token_type: "bearer",
+        });
       }),
     );
 
