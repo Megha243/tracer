@@ -99,3 +99,35 @@ def test_list_filters_by_status_priority(client: TestClient, auth_tokens: dict) 
     ids = {i["id"] for i in r.json()}
     assert id_b in ids
     assert id_a not in ids
+
+
+def test_invalid_issue_status_transition_returns_422(client: TestClient, auth_tokens: dict) -> None:
+    payload = {
+        "title": "Workflow test",
+        "description": None,
+        "status": "open",
+        "priority": "medium",
+        "assignee_id": None,
+    }
+    r = client.post("/api/v1/issues", json=payload, headers=_auth_header(auth_tokens))
+    assert r.status_code == 201
+    issue_id = r.json()["id"]
+
+    # Open -> Closed is allowed
+    r = client.patch(
+        f"/api/v1/issues/{issue_id}",
+        json={"status": "closed"},
+        headers=_auth_header(auth_tokens),
+    )
+    assert r.status_code == 200
+    assert r.json()["status"] == "closed"
+
+    # Closed -> In Progress is NOT allowed
+    r = client.patch(
+        f"/api/v1/issues/{issue_id}",
+        json={"status": "in_progress"},
+        headers=_auth_header(auth_tokens),
+    )
+    assert r.status_code == 422
+    body = r.json()
+    assert body["detail"]["message"] == "Invalid status transition"
