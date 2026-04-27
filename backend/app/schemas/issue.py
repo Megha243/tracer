@@ -1,4 +1,5 @@
 from datetime import datetime
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -12,7 +13,7 @@ class IssueBase(BaseModel):
     description: str | None = None
     status: IssueStatus = IssueStatus.OPEN
     priority: IssuePriority = IssuePriority.MEDIUM
-    assignee_id: int | None = None
+    assignee_id: UUID | None = None
 
 
 class IssueCreate(IssueBase):
@@ -24,14 +25,14 @@ class IssueUpdate(BaseModel):
     description: str | None = None
     status: IssueStatus | None = None
     priority: IssuePriority | None = None
-    assignee_id: int | None = None
+    assignee_id: UUID | None = None
 
 
 class IssueRead(IssueBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    created_by: int
+    created_by: UUID
     created_at: datetime
     updated_at: datetime
     tags: list[TagRead] = Field(default_factory=list)
