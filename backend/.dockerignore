@@ -1,0 +1,47 @@
+# Keep the build context small and secrets out of the image.
+# Anything listed here is invisible to COPY instructions.
+
+# --- Python artefacts ---
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Virtualenv (we build a fresh one inside the image) ---
+venv/
+.venv/
+
+# --- Local dev database + logs (shouldn't exist here after cleanup, belt-and-braces) ---
+*.db
+*.sqlite
+*.sqlite3
+*.log
+uvicorn.*.log
+
+# --- Secrets & local env ---
+.env
+.env.*
+!.env.example
+
+# --- Tests: intentionally excluded from the runtime image ---
+# Keeps the image lean; CI runs tests before building, so they're never
+# shipped to production.
+tests/
+
+# --- Tooling & IDE noise ---
+.git/
+.gitignore
+.github/
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# --- Docker itself ---
+Dockerfile
+.dockerignore
+docker-compose*.yml
