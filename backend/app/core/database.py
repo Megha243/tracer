@@ -4,12 +4,11 @@ FastAPI is ASGI, so we use an async driver (aiosqlite/asyncpg) to avoid
 blocking the event loop on DB calls.
 """
 
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import settings
-
 
 # Postgres benefits from a real pool; SQLite doesn't need one.
 # pool_pre_ping avoids "server closed the connection unexpectedly" after

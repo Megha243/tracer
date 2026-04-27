@@ -1,5 +1,5 @@
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -14,14 +14,14 @@ if TYPE_CHECKING:
     from app.models.user import User
 
 
-class IssueStatus(str, Enum):
+class IssueStatus(StrEnum):
     OPEN = "open"
     IN_PROGRESS = "in_progress"
     CLOSED = "closed"
     TO_DO = "to_do"
 
 
-class IssuePriority(str, Enum):
+class IssuePriority(StrEnum):
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
@@ -34,9 +34,7 @@ class Issue(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    status: Mapped[str] = mapped_column(
-        String(20), default=IssueStatus.OPEN.value, nullable=False
-    )
+    status: Mapped[str] = mapped_column(String(20), default=IssueStatus.OPEN.value, nullable=False)
     priority: Mapped[str] = mapped_column(
         String(20), default=IssuePriority.MEDIUM.value, nullable=False
     )
@@ -56,9 +54,7 @@ class Issue(Base):
         nullable=False,
     )
 
-    tags: Mapped[list["Tag"]] = relationship(
-        back_populates="issue", cascade="all, delete-orphan"
-    )
+    tags: Mapped[list["Tag"]] = relationship(back_populates="issue", cascade="all, delete-orphan")
     comments: Mapped[list["Comment"]] = relationship(
         back_populates="issue", cascade="all, delete-orphan"
     )

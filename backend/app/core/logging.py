@@ -11,15 +11,14 @@ from __future__ import annotations
 import logging
 import sys
 import uuid
+from collections.abc import Callable
 from contextvars import ContextVar
-from typing import Callable
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
 from app.core.config import settings
-
 
 # ContextVar is safe across asyncio tasks — each request gets its own value
 _request_id_ctx: ContextVar[str] = ContextVar("request_id", default="-")

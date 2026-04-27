@@ -5,7 +5,6 @@ These run the full stack via TestClient against an in-memory SQLite DB.
 
 import pytest
 
-
 REGISTER_URL = "/api/v1/auth/register"
 LOGIN_URL = "/api/v1/auth/login"
 REFRESH_URL = "/api/v1/auth/refresh"

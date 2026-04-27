@@ -38,19 +38,19 @@ class User(Base, TimestampMixin):
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     # cascade delete-orphan wipes sessions when the user is removed
-    refresh_tokens: Mapped[list["RefreshToken"]] = relationship(
+    refresh_tokens: Mapped[list[RefreshToken]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan",
     )
     # Issues where this user is the assignee (FK ondelete=SET NULL -> survives user delete)
-    assigned_issues: Mapped[list["Issue"]] = relationship(
+    assigned_issues: Mapped[list[Issue]] = relationship(
         back_populates="assignee",
         foreign_keys="Issue.assignee_id",
     )
     # Issues this user authored (FK ondelete=RESTRICT -> cannot delete user while they own issues)
-    created_issues: Mapped[list["Issue"]] = relationship(
+    created_issues: Mapped[list[Issue]] = relationship(
         back_populates="creator",
         foreign_keys="Issue.created_by",
     )
     # Comments this user authored (FK ondelete=SET NULL)
-    comments: Mapped[list["Comment"]] = relationship(back_populates="author")
+    comments: Mapped[list[Comment]] = relationship(back_populates="author")

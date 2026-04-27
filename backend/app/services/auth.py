@@ -7,7 +7,7 @@ rotation, revocation) live here.
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -62,9 +62,7 @@ class AuthService:
         user = await self.users.get_by_email(email)
         # Same error for missing user and wrong password — prevents enumeration
         if not user or not verify_password(password, user.hashed_password):
-            raise HTTPException(
-                status.HTTP_401_UNAUTHORIZED, "Incorrect email or password"
-            )
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
         if not user.is_active:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Inactive user")
         return user
@@ -80,8 +78,9 @@ class AuthService:
         """Rotate a valid refresh token into a new pair."""
         try:
             payload = decode_token(refresh_token, token_type="refresh")
-        except JWTError:
-            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token")
+        except JWTError as err:
+            # Chain the original JWT error so tracebacks retain the cause
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token") from err
 
         token_hash = _hash_token(refresh_token)
         db_token = await self.refresh_tokens.get_by_hash(token_hash)
@@ -91,15 +90,13 @@ class AuthService:
         if db_token is not None:
             exp = db_token.expires_at
             if exp.tzinfo is None:
-                exp = exp.replace(tzinfo=timezone.utc)
+                exp = exp.replace(tzinfo=UTC)
 
         # DB is the source of truth for revocation
         if (
-            db_token is None or db_token.revoked or exp < datetime.now(timezone.utc)  # type: ignore[operator]
+            db_token is None or db_token.revoked or exp < datetime.now(UTC)  # type: ignore[operator]
         ):
-            raise HTTPException(
-                status.HTTP_401_UNAUTHORIZED, "Refresh token invalid or expired"
-            )
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Refresh token invalid or expired")
 
         # Rotation: burn the old token the instant it is used
         await self.refresh_tokens.revoke(token_hash)

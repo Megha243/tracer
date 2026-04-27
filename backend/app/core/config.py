@@ -5,7 +5,7 @@ validates types at startup so a misconfigured deploy fails fast.
 """
 
 from functools import lru_cache
-from typing import Annotated, List
+from typing import Annotated
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     COOKIE_DOMAIN: str | None = None
 
     # NoDecode: accept comma-separated string, we parse in _split_cors below
-    BACKEND_CORS_ORIGINS: Annotated[List[str], NoDecode] = Field(default_factory=list)
+    BACKEND_CORS_ORIGINS: Annotated[list[str], NoDecode] = Field(default_factory=list)
 
     # Rate limiting — slowapi backed by Redis in prod, in-memory fallback in dev.
     # If REDIS_URL is unset we fall back to 'memory://' so local dev Just Works.

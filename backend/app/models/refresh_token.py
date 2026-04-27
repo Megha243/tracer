@@ -35,4 +35,4 @@ class RefreshToken(Base, TimestampMixin):
     # Flipped true on rotation (refresh) or explicit logout
     revoked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
-    user: Mapped["User"] = relationship(back_populates="refresh_tokens")
+    user: Mapped[User] = relationship(back_populates="refresh_tokens")
