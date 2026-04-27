@@ -154,9 +154,7 @@ class TestMe:
 
 class TestRefresh:
     def test_refresh_returns_new_pair(self, client, auth_tokens):
-        r = client.post(
-            REFRESH_URL, json={"refresh_token": auth_tokens["refresh_token"]}
-        )
+        r = client.post(REFRESH_URL, json={"refresh_token": auth_tokens["refresh_token"]})
         assert r.status_code == 200
         body = r.json()
         assert body["access_token"] != auth_tokens["access_token"]
@@ -164,14 +162,10 @@ class TestRefresh:
 
     def test_old_refresh_token_is_revoked_after_use(self, client, auth_tokens):
         # First use succeeds
-        r1 = client.post(
-            REFRESH_URL, json={"refresh_token": auth_tokens["refresh_token"]}
-        )
+        r1 = client.post(REFRESH_URL, json={"refresh_token": auth_tokens["refresh_token"]})
         assert r1.status_code == 200
         # Second use of the SAME token must fail (rotation)
-        r2 = client.post(
-            REFRESH_URL, json={"refresh_token": auth_tokens["refresh_token"]}
-        )
+        r2 = client.post(REFRESH_URL, json={"refresh_token": auth_tokens["refresh_token"]})
         assert r2.status_code == 401
 
     def test_refresh_with_garbage_token(self, client):
@@ -180,9 +174,7 @@ class TestRefresh:
 
     def test_refresh_with_access_token_rejected(self, client, auth_tokens):
         # Access token should NOT work on /refresh (type claim enforced)
-        r = client.post(
-            REFRESH_URL, json={"refresh_token": auth_tokens["access_token"]}
-        )
+        r = client.post(REFRESH_URL, json={"refresh_token": auth_tokens["access_token"]})
         assert r.status_code == 401
 
 
@@ -191,21 +183,15 @@ class TestRefresh:
 
 class TestLogout:
     def test_logout_returns_204(self, client, auth_tokens):
-        r = client.post(
-            LOGOUT_URL, json={"refresh_token": auth_tokens["refresh_token"]}
-        )
+        r = client.post(LOGOUT_URL, json={"refresh_token": auth_tokens["refresh_token"]})
         assert r.status_code == 204
 
     def test_refresh_after_logout_fails(self, client, auth_tokens):
         # Logout
-        r = client.post(
-            LOGOUT_URL, json={"refresh_token": auth_tokens["refresh_token"]}
-        )
+        r = client.post(LOGOUT_URL, json={"refresh_token": auth_tokens["refresh_token"]})
         assert r.status_code == 204
         # Now the refresh token must be rejected
-        r = client.post(
-            REFRESH_URL, json={"refresh_token": auth_tokens["refresh_token"]}
-        )
+        r = client.post(REFRESH_URL, json={"refresh_token": auth_tokens["refresh_token"]})
         assert r.status_code == 401
 
     def test_logout_unknown_token_still_204(self, client):
@@ -286,9 +272,7 @@ class TestCookieAuth:
         # Cookie value must have rotated
         assert client.cookies.get("refresh_token") != original_refresh
 
-    def test_logout_clears_cookies_and_revokes(
-        self, client, registered_user, user_payload
-    ):
+    def test_logout_clears_cookies_and_revokes(self, client, registered_user, user_payload):
         r = client.post(
             LOGIN_URL,
             data={
@@ -416,9 +400,7 @@ class TestAuthLogging:
         messages = [rec.getMessage() for rec in caplog.records]
         assert any("login ok" in m and user_payload["email"] in m for m in messages)
 
-    def test_login_failure_logged_as_warning(
-        self, client, registered_user, user_payload, caplog
-    ):
+    def test_login_failure_logged_as_warning(self, client, registered_user, user_payload, caplog):
         import logging
 
         with caplog.at_level(logging.WARNING, logger="app.api.v1.auth"):
@@ -443,9 +425,7 @@ class TestAuthLogging:
         import logging
 
         with caplog.at_level(logging.INFO, logger="app.api.v1.auth"):
-            r = client.post(
-                REFRESH_URL, json={"refresh_token": auth_tokens["refresh_token"]}
-            )
+            r = client.post(REFRESH_URL, json={"refresh_token": auth_tokens["refresh_token"]})
         assert r.status_code == 200
         messages = [rec.getMessage() for rec in caplog.records]
         assert any("refresh ok" in m for m in messages)

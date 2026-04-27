@@ -1,0 +1,65 @@
+from __future__ import annotations
+
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.models.issue import Issue
+
+
+class IssueRepository:
+    def __init__(self, db: AsyncSession):
+        self.db = db
+
+    async def create(self, *, issue: Issue) -> Issue:
+        self.db.add(issue)
+        await self.db.commit()
+        await self.db.refresh(issue, attribute_names=["tags", "comments"])
+        return issue
+
+    async def get_by_id(self, issue_id: int) -> Issue | None:
+        stmt = (
+            select(Issue)
+            .where(Issue.id == issue_id)
+            .options(selectinload(Issue.tags), selectinload(Issue.comments))
+        )
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def list(
+        self,
+        *,
+        status: str | None = None,
+        priority: str | None = None,
+        assignee_id: UUID | None = None,
+        q: str | None = None,
+        offset: int = 0,
+        limit: int = 50,
+    ) -> list[Issue]:
+        stmt = select(Issue).options(selectinload(Issue.tags), selectinload(Issue.comments))
+
+        if status:
+            stmt = stmt.where(Issue.status == status)
+        if priority:
+            stmt = stmt.where(Issue.priority == priority)
+        if assignee_id:
+            stmt = stmt.where(Issue.assignee_id == assignee_id)
+        if q:
+            like = f"%{q}%"
+            stmt = stmt.where(Issue.title.ilike(like))
+
+        stmt = stmt.order_by(Issue.id.desc()).offset(offset).limit(limit)
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+
+    async def update(self, *, issue: Issue) -> Issue:
+        await self.db.commit()
+        await self.db.refresh(issue)
+        await self.db.refresh(issue, attribute_names=["tags", "comments"])
+        return issue
+
+    async def delete(self, *, issue: Issue) -> None:
+        await self.db.delete(issue)
+        await self.db.commit()

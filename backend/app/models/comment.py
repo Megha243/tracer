@@ -34,6 +34,4 @@ class Comment(Base):
     )
 
     issue: Mapped["Issue"] = relationship(back_populates="comments")
-    author: Mapped["User | None"] = relationship(
-        back_populates="comments", lazy="joined"
-    )
+    author: Mapped["User | None"] = relationship(back_populates="comments", lazy="joined")
