@@ -18,7 +18,13 @@ class IssueStatus(StrEnum):
     OPEN = "open"
     IN_PROGRESS = "in_progress"
     CLOSED = "closed"
-    TO_DO = "to_do"
+
+
+ALLOWED_STATUS_TRANSITIONS: dict[IssueStatus, set[IssueStatus]] = {
+    IssueStatus.OPEN: {IssueStatus.IN_PROGRESS, IssueStatus.CLOSED},
+    IssueStatus.IN_PROGRESS: {IssueStatus.OPEN, IssueStatus.CLOSED},
+    IssueStatus.CLOSED: set(),
+}
 
 
 class IssuePriority(StrEnum):

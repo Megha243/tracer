@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.issue import Issue
+from app.models.issue import ALLOWED_STATUS_TRANSITIONS, Issue, IssueStatus
 from app.models.user import User
 from app.repositories.issue import IssueRepository
 from app.schemas.issue import IssueCreate, IssueUpdate
@@ -55,6 +55,12 @@ class IssueService:
     async def update(self, *, issue_id: int, data: IssueUpdate) -> Issue:
         issue = await self.get(issue_id=issue_id)
 
+        if data.status is not None:
+            self._validate_status_transition(
+                current=IssueStatus(issue.status),
+                target=data.status,
+            )
+
         if data.title is not None:
             issue.title = data.title
         if data.description is not None:
@@ -67,6 +73,22 @@ class IssueService:
             issue.assignee_id = data.assignee_id
 
         return await self.repo.update(issue=issue)
+
+    @staticmethod
+    def _validate_status_transition(*, current: IssueStatus, target: IssueStatus) -> None:
+        if target == current:
+            return
+        allowed = ALLOWED_STATUS_TRANSITIONS.get(current, set())
+        if target not in allowed:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={
+                    "message": "Invalid status transition",
+                    "from": current.value,
+                    "to": target.value,
+                    "allowed": sorted(s.value for s in allowed),
+                },
+            )
 
     async def delete(self, *, issue_id: int) -> None:
         issue = await self.get(issue_id=issue_id)
