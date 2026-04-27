@@ -12,6 +12,8 @@ from app.models.base import GUID, Base, TimestampMixin
 
 # TYPE_CHECKING avoids a runtime circular import while keeping type hints
 if TYPE_CHECKING:
+    from app.models.comment import Comment
+    from app.models.issue import Issue
     from app.models.refresh_token import RefreshToken
 
 
@@ -40,3 +42,15 @@ class User(Base, TimestampMixin):
         back_populates="user",
         cascade="all, delete-orphan",
     )
+    # Issues where this user is the assignee (FK ondelete=SET NULL -> survives user delete)
+    assigned_issues: Mapped[list["Issue"]] = relationship(
+        back_populates="assignee",
+        foreign_keys="Issue.assignee_id",
+    )
+    # Issues this user authored (FK ondelete=RESTRICT -> cannot delete user while they own issues)
+    created_issues: Mapped[list["Issue"]] = relationship(
+        back_populates="creator",
+        foreign_keys="Issue.created_by",
+    )
+    # Comments this user authored (FK ondelete=SET NULL)
+    comments: Mapped[list["Comment"]] = relationship(back_populates="author")

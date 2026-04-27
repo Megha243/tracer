@@ -11,6 +11,7 @@ from app.models.base import GUID, Base
 if TYPE_CHECKING:
     from app.models.comment import Comment
     from app.models.tag import Tag
+    from app.models.user import User
 
 
 class IssueStatus(str, Enum):
@@ -60,4 +61,17 @@ class Issue(Base):
     )
     comments: Mapped[list["Comment"]] = relationship(
         back_populates="issue", cascade="all, delete-orphan"
+    )
+    # Two separate FKs to users, so disambiguate with foreign_keys=
+    assignee: Mapped["User | None"] = relationship(
+        "User",
+        back_populates="assigned_issues",
+        foreign_keys="Issue.assignee_id",
+        lazy="joined",
+    )
+    creator: Mapped["User"] = relationship(
+        "User",
+        back_populates="created_issues",
+        foreign_keys="Issue.created_by",
+        lazy="joined",
     )
