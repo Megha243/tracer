@@ -38,6 +38,8 @@ htmlcov/
 
 # SQLite
 *.sqlite3
+*.db
+*.db-journal
 
 # Alembic migrations (optional ignore if auto-generated)
 # migrations/versions/
