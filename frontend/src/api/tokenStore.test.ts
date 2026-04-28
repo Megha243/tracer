@@ -3,6 +3,42 @@ import { describe, expect, it, vi } from "vitest";
 import { tokenStore } from "./tokenStore";
 
 describe("tokenStore", () => {
+  it("persists token to localStorage and restores on load", async () => {
+    const originalWindow = globalThis.window;
+    const store = new Map<string, string>();
+
+    Object.defineProperty(globalThis, "window", {
+      value: {
+        localStorage: {
+          getItem: (k: string) => store.get(k) ?? null,
+          setItem: (k: string, v: string) => {
+            store.set(k, v);
+          },
+          removeItem: (k: string) => {
+            store.delete(k);
+          },
+        },
+      },
+      configurable: true,
+    });
+
+    tokenStore.set("persisted");
+    expect(store.get("tracer.accessToken")).toBe("persisted");
+
+    // Simulate reload by re-importing the module
+    const modPath = "./tokenStore";
+    const { tokenStore: reloaded } = await import(modPath + "?reload=" + Date.now());
+    expect(reloaded.get()).toBe("persisted");
+
+    reloaded.clear();
+    expect(store.get("tracer.accessToken")).toBeUndefined();
+
+    Object.defineProperty(globalThis, "window", {
+      value: originalWindow,
+      configurable: true,
+    });
+  });
+
   it("returns null when no token is set", () => {
     expect(tokenStore.get()).toBeNull();
   });

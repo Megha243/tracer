@@ -121,4 +121,27 @@ describe("api client — 401 auto-refresh", () => {
       });
     }
   });
+
+  it("does not attempt refresh after explicit logout clears token", async () => {
+    // If the token is cleared, requests should not carry Authorization and
+    // we should not call /auth/refresh automatically.
+    tokenStore.clear();
+    let refreshCalls = 0;
+    let receivedAuth: string | null = "present";
+
+    server.use(
+      http.get(`${API_BASE}/issues`, ({ request }) => {
+        receivedAuth = request.headers.get("authorization");
+        return new HttpResponse(null, { status: 401 });
+      }),
+      http.post(`${API_BASE}/auth/refresh`, () => {
+        refreshCalls += 1;
+        return new HttpResponse(null, { status: 401 });
+      }),
+    );
+
+    await expect(api.get("/issues")).rejects.toThrow();
+    expect(receivedAuth).toBeNull();
+    expect(refreshCalls).toBe(0);
+  });
 });

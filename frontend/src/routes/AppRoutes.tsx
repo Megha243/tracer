@@ -8,6 +8,7 @@ import IssueDetail from "../pages/IssueDetail";
 import CreateIssue from "../pages/CreateIssue";
 import EditIssue from "../pages/EditIssue";
 import NotFound from "../pages/NotFound";
+import Profile from "../pages/Profile";
 
 const AppRoutes = () => {
   return (
@@ -21,6 +22,8 @@ const AppRoutes = () => {
       <Route path="/issues/create" element={<CreateIssue />} />
       <Route path="/issues/:id" element={<IssueDetail />} />
       <Route path="/issues/:id/edit" element={<EditIssue />} />
+
+      <Route path="/profile" element={<Profile />} />
 
       <Route path="*" element={<NotFound />} />
     </Routes>
