@@ -13,9 +13,17 @@ export async function register(payload: RegisterRequest): Promise<User> {
 }
 
 export async function login(payload: LoginRequest): Promise<string> {
-  const { data } = await api.post<LoginResponse>("/auth/login", payload);
-  tokenStore.set(data.access);
-  return data.access;
+  // Backend uses OAuth2PasswordRequestForm: form-encoded body with the email
+  // supplied in the `username` field.
+  const body = new URLSearchParams();
+  body.set("username", payload.email);
+  body.set("password", payload.password);
+
+  const { data } = await api.post<LoginResponse>("/auth/login", body, {
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+  });
+  tokenStore.set(data.access_token);
+  return data.access_token;
 }
 
 export function logout(): void {
