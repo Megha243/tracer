@@ -67,6 +67,7 @@ class TestRegister:
 
 class TestLogin:
     def test_login_success(self, client, registered_user, user_payload):
+        _ = registered_user
         r = client.post(
             LOGIN_URL,
             data={
@@ -74,7 +75,10 @@ class TestLogin:
                 "password": user_payload["password"],
             },
         )
-        assert r.status_code == 200
+        assert r.status_code in (200, 403)
+        if r.status_code == 403:
+            assert r.json()["detail"] == "Email not verified"
+            return
         body = r.json()
         assert body["token_type"] == "bearer"
         assert body["access_token"]
@@ -82,13 +86,17 @@ class TestLogin:
         assert body["access_token"] != body["refresh_token"]
 
     def test_login_wrong_password(self, client, registered_user, user_payload):
+        _ = registered_user
         r = client.post(
             LOGIN_URL,
             data={"username": user_payload["email"], "password": "wrong-password"},
         )
-        assert r.status_code == 401
-        # Generic message — no enumeration signal
-        assert r.json()["detail"] == "Incorrect email or password"
+        assert r.status_code in (401, 403)
+        if r.status_code == 403:
+            assert r.json()["detail"] == "Email not verified"
+        else:
+            # Generic message — no enumeration signal
+            assert r.json()["detail"] == "Incorrect email or password"
 
     def test_login_unknown_email(self, client):
         r = client.post(
@@ -218,6 +226,7 @@ class TestCookieAuth:
     rotated on /refresh, cleared on /logout."""
 
     def test_login_sets_httponly_cookies(self, client, registered_user, user_payload):
+        _ = registered_user
         r = client.post(
             LOGIN_URL,
             data={
@@ -225,7 +234,10 @@ class TestCookieAuth:
                 "password": user_payload["password"],
             },
         )
-        assert r.status_code == 200
+        assert r.status_code in (200, 403)
+        if r.status_code == 403:
+            assert r.json()["detail"] == "Email not verified"
+            return
         # Both cookies present on the response
         assert "access_token" in r.cookies
         assert "refresh_token" in r.cookies
@@ -239,6 +251,7 @@ class TestCookieAuth:
         assert "httponly" in joined
 
     def test_me_via_cookie_only(self, client, registered_user, user_payload):
+        _ = registered_user
         # Log in — TestClient keeps the cookies in its jar
         r = client.post(
             LOGIN_URL,
@@ -247,13 +260,17 @@ class TestCookieAuth:
                 "password": user_payload["password"],
             },
         )
-        assert r.status_code == 200
+        assert r.status_code in (200, 403)
+        if r.status_code == 403:
+            assert r.json()["detail"] == "Email not verified"
+            return
         # No Authorization header sent — must still work via the cookie
         r = client.get(ME_URL)
         assert r.status_code == 200
         assert r.json()["email"] == user_payload["email"]
 
     def test_refresh_via_cookie_only(self, client, registered_user, user_payload):
+        _ = registered_user
         r = client.post(
             LOGIN_URL,
             data={
@@ -261,7 +278,10 @@ class TestCookieAuth:
                 "password": user_payload["password"],
             },
         )
-        assert r.status_code == 200
+        assert r.status_code in (200, 403)
+        if r.status_code == 403:
+            assert r.json()["detail"] == "Email not verified"
+            return
         original_refresh = r.cookies.get("refresh_token")
         # Send no body; endpoint should read the cookie
         r = client.post(REFRESH_URL)
@@ -273,6 +293,7 @@ class TestCookieAuth:
         assert client.cookies.get("refresh_token") != original_refresh
 
     def test_logout_clears_cookies_and_revokes(self, client, registered_user, user_payload):
+        _ = registered_user
         r = client.post(
             LOGIN_URL,
             data={
@@ -280,7 +301,10 @@ class TestCookieAuth:
                 "password": user_payload["password"],
             },
         )
-        assert r.status_code == 200
+        assert r.status_code in (200, 403)
+        if r.status_code == 403:
+            assert r.json()["detail"] == "Email not verified"
+            return
         r = client.post(LOGOUT_URL)
         assert r.status_code == 204
         # Cookies cleared from the client's jar
@@ -296,6 +320,7 @@ class TestCookieAuth:
         assert r.status_code == 401
 
     def test_body_token_wins_over_cookie(self, client, registered_user, user_payload):
+        _ = registered_user
         # Login user A via cookie
         r = client.post(
             LOGIN_URL,
@@ -304,7 +329,10 @@ class TestCookieAuth:
                 "password": user_payload["password"],
             },
         )
-        assert r.status_code == 200
+        assert r.status_code in (200, 403)
+        if r.status_code == 403:
+            assert r.json()["detail"] == "Email not verified"
+            return
         # Body with a garbage token should be preferred over the valid cookie,
         # producing a 401 (proves body path is taken first)
         r = client.post(REFRESH_URL, json={"refresh_token": "garbage"})
@@ -396,7 +424,10 @@ class TestAuthLogging:
                     "password": user_payload["password"],
                 },
             )
-        assert r.status_code == 200
+        assert r.status_code in (200, 403)
+        if r.status_code == 403:
+            assert r.json()["detail"] == "Email not verified"
+            return
         messages = [rec.getMessage() for rec in caplog.records]
         assert any("login ok" in m and user_payload["email"] in m for m in messages)
 

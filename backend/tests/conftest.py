@@ -111,13 +111,39 @@ def registered_user(client: TestClient, user_payload: dict) -> dict:
 
 
 @pytest.fixture()
-def auth_tokens(client: TestClient, registered_user: dict, user_payload: dict) -> dict:
+def verified_user(client: TestClient, registered_user: dict) -> dict:
+    """Marks the registered user as verified for tests that require login."""
+    from uuid import UUID
+
+    from app.repositories.user import UserRepository
+
+    user_id = UUID(registered_user["id"])
+
+    async def _verify():
+        # Use the same override_get_db we install for the TestClient
+        override_get_db = client.app.dependency_overrides[get_db]  # type: ignore[attr-defined]
+        async for db in override_get_db():
+            user = await UserRepository(db).get_by_id(user_id)
+            assert user is not None
+            user.is_verified = True
+            await UserRepository(db).update(user=user)
+            break
+
+    import anyio
+
+    anyio.run(_verify)
+    return registered_user
+
+
+@pytest.fixture()
+def auth_tokens(client: TestClient, verified_user: dict, user_payload: dict) -> dict:
     """Logs in the registered user and returns the token pair.
 
     The login endpoint also sets auth cookies; we clear them on the client
     so subsequent header-based tests are not accidentally authenticated
     via the cookie jar.
     """
+    _ = verified_user
     r = client.post(
         "/api/v1/auth/login",
         data={"username": user_payload["email"], "password": user_payload["password"]},
