@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { API_BASE, server } from "../test/server";
 import * as authApi from "./auth";
+import { authStore } from "../auth/authStore";
 
 describe("authApi.login", () => {
   it("POSTs form-encoded credentials (email as `username`) and returns access_token", async () => {
@@ -80,9 +81,43 @@ describe("authApi.register", () => {
   });
 });
 
+describe("authApi.me", () => {
+  it("fetches the current user", async () => {
+    const user = {
+      id: "9d632322-ef41-4d6a-877b-542c37dc366d",
+      email: "a@b.com",
+      username: "alice",
+      is_active: true,
+      is_verified: false,
+      created_at: "2026-04-24T00:00:00Z",
+    };
+
+    server.use(http.get(`${API_BASE}/auth/me`, () => HttpResponse.json(user)));
+
+    await expect(authApi.me()).resolves.toEqual(user);
+  });
+});
+
 describe("authApi.logout", () => {
   it("is a no-op (cookie auth)", () => {
     authApi.logout();
     expect(true).toBe(true);
+  });
+
+  it("calls backend logout and clears token", async () => {
+    authStore.set(true);
+    let calls = 0;
+
+    server.use(
+      http.post(`${API_BASE}/auth/logout`, () => {
+        calls += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await authApi.logoutAndInvalidateSession();
+
+    expect(calls).toBe(1);
+    expect(authStore.get()).toBe(false);
   });
 });

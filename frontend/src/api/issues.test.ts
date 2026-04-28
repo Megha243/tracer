@@ -11,7 +11,7 @@ const sampleIssue = {
   status: "open",
   priority: "medium",
   assignee_id: null,
-  created_by: 1,
+  created_by: "9d632322-ef41-4d6a-877b-542c37dc366d",
   created_at: "2026-04-24T00:00:00Z",
   updated_at: "2026-04-24T00:00:00Z",
   tags: [],

@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
 import * as authApi from "../api/auth";
+import { extractErrorMessage } from "../utils/errors";
 import "./auth.css";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -21,24 +21,6 @@ function scorePassword(pw: string): number {
   if (/\d/.test(pw)) score++;
   if (/[^A-Za-z0-9]/.test(pw)) score++;
   return Math.min(score, 4);
-}
-
-function extractErrorMessage(error: unknown, fallback: string): string {
-  if (axios.isAxiosError(error)) {
-    const detail = error.response?.data as
-      | { detail?: unknown; message?: unknown }
-      | string
-      | undefined;
-    if (typeof detail === "string") return detail;
-    if (detail && typeof detail === "object") {
-      if (typeof detail.detail === "string") return detail.detail;
-      if (typeof detail.message === "string") return detail.message;
-    }
-    if (error.code === "ECONNABORTED")
-      return "Request timed out. Please try again.";
-    if (!error.response) return "Cannot reach the server. Check your connection.";
-  }
-  return fallback;
 }
 
 const Register = () => {

@@ -1,10 +1,8 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 
-import { authApi } from "../api";
 import { issuesApi } from "../api";
-import { useAuth } from "../auth/useAuth";
 import type { Issue } from "../types/api";
 
 type DashboardStat = {
@@ -32,7 +30,7 @@ type DashboardQuickLink = {
   tone: "primary" | "neutral";
 };
 
-const DASH_PLACEHOLDER = "—";
+const DASH_PLACEHOLDER = "-";
 
 const QUICK_LINKS: DashboardQuickLink[] = [
   {
@@ -50,9 +48,6 @@ const QUICK_LINKS: DashboardQuickLink[] = [
 ];
 
 const Dashboard = () => {
-  const navigate = useNavigate();
-  const { setAnonymous } = useAuth();
-
   const [issues, setIssues] = useState<Issue[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [needsAuth, setNeedsAuth] = useState(false);
@@ -109,12 +104,6 @@ const Dashboard = () => {
     ];
   }, [issues]);
 
-  const onLogout = async () => {
-    await authApi.logoutAndInvalidateSession();
-    setAnonymous();
-    navigate("/login", { replace: true });
-  };
-
   return (
     <div className="dash">
       <header className="dash__hero">
@@ -130,12 +119,7 @@ const Dashboard = () => {
 
       <main className="dash__main">
         <section className="dash__panel" aria-label="Quick actions">
-          <div className="dash__panelHead">
-            <h2 className="dash__h">Quick actions</h2>
-            <button type="button" className="dash__textLink" onClick={onLogout}>
-              Logout
-            </button>
-          </div>
+          <h2 className="dash__h">Quick actions</h2>
           <div className="dash__cards">
             {QUICK_LINKS.map((item) => (
               <Link

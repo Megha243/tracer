@@ -1,11 +1,17 @@
-import AppRoutes from "./routes/AppRoutes";
 import SideNav from "./components/SideNav";
 import { AuthProvider } from "./auth/AuthProvider";
-import { useAuthInit } from "./auth/useAuthInit";
 import { useAuth } from "./auth/useAuth";
+import { useAuthInit } from "./auth/useAuthInit";
+import AppRoutes from "./routes/AppRoutes";
+import { useTheme } from "./theme/useTheme";
 
 function Shell() {
   const { state } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+
+  if (state.status === "loading") {
+    return <div className="appBoot">Loading...</div>;
+  }
 
   if (state.status !== "authenticated") {
     return <AppRoutes />;
@@ -13,7 +19,11 @@ function Shell() {
 
   return (
     <div className="appShell">
-      <SideNav />
+      <SideNav
+        user={state.user}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
       <div className="appShell__main">
         <AppRoutes />
       </div>

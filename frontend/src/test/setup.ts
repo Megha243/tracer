@@ -1,5 +1,8 @@
 import { afterAll, afterEach, beforeAll } from "vitest";
+import "@testing-library/jest-dom/vitest";
+import { cleanup } from "@testing-library/react";
 
+import { authStore } from "../auth/authStore";
 import { server } from "./server";
 
 beforeAll(() => {
@@ -7,6 +10,8 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  authStore.clear();
+  cleanup();
   server.resetHandlers();
 });
 

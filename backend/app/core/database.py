@@ -27,6 +27,7 @@ def _normalize_database_url(url: str) -> str:
 
     return url
 
+
 # Postgres benefits from a real pool; SQLite doesn't need one.
 # pool_pre_ping avoids "server closed the connection unexpectedly" after
 # idle periods (common with managed PG like Supabase).

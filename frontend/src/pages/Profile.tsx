@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import axios from "axios";
+import { Link } from "react-router-dom";
 
 import { authApi } from "../api";
 import type { User } from "../types/api";
@@ -12,12 +14,18 @@ const Profile = () => {
 
     (async () => {
       try {
+        setError(null);
         const me = await authApi.me();
         if (!alive) return;
         setUser(me);
-      } catch {
+      } catch (err) {
         if (!alive) return;
-        setError("Please log in to view your profile.");
+        setUser(null);
+        if (axios.isAxiosError(err) && err.response?.status === 401) {
+          setError("Please log in to view your profile.");
+        } else {
+          setError("Could not load profile details.");
+        }
       }
     })();
 
@@ -39,7 +47,16 @@ const Profile = () => {
 
       <main className="dash__main">
         <section className="dash__panel" aria-label="Profile details">
-          {error ? <p className="dash__error">{error}</p> : null}
+          {error ? (
+            <div className="dash__error" role="alert">
+              <span>{error}</span>
+              {error.includes("log in") ? (
+                <Link className="dash__errorLink" to="/login">
+                  Go to login
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
 
           {user ? (
             <div className="profile__grid">
