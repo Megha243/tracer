@@ -2,7 +2,7 @@
 
 import logging
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,12 +39,13 @@ async def register(
     request: Request,
     data: UserCreate,
     db: AsyncSession = Depends(get_db),
+    origin: str | None = Header(default=None),
 ) -> User:
     """Validate payload and create a user (409-ish 400 on duplicates)."""
     # 'request' is required by slowapi for key extraction — don't remove
     client_ip = request.client.host if request.client else "-"
     try:
-        user = await AuthService(db).register(data)
+        user = await AuthService(db).register(data, origin=origin)
     except HTTPException as exc:
         logger.warning(
             "register failed ip=%s email=%s status=%s reason=%s",
@@ -60,14 +61,30 @@ async def register(
 
 @router.post(
     "/verify-email",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Verify a user's email",
+    response_model=TokenPair,
+    summary="Verify a user's email and auto-login",
 )
 async def verify_email(
     body: VerifyEmailRequest,
+    response: Response,
     db: AsyncSession = Depends(get_db),
+) -> TokenPair:
+    tokens = await AuthService(db).verify_email(body.token)
+    set_auth_cookies(response, tokens.access_token, tokens.refresh_token)
+    return tokens
+
+
+@router.post(
+    "/resend-verification",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Resend verification email",
+)
+async def resend_verification(
+    body: ForgotPasswordRequest,
+    db: AsyncSession = Depends(get_db),
+    origin: str | None = Header(default=None),
 ) -> None:
-    await AuthService(db).verify_email(body.token)
+    await AuthService(db).resend_verification_email(body.email, origin=origin)
 
 
 @router.post(
@@ -79,9 +96,10 @@ async def forgot_password(
     request: Request,
     body: ForgotPasswordRequest,
     db: AsyncSession = Depends(get_db),
+    origin: str | None = Header(default=None),
 ) -> None:
     _ = request
-    await AuthService(db).forgot_password(body.email)
+    await AuthService(db).forgot_password(body.email, origin=origin)
 
 
 @router.post(

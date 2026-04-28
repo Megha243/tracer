@@ -1,6 +1,7 @@
 import type {
   LoginRequest,
   RegisterRequest,
+  TokenPair,
   User,
 } from "../types/api";
 import { authStore } from "../auth/authStore";
@@ -43,3 +44,23 @@ export async function logoutAndInvalidateSession(): Promise<void> {
 }
 
 export const logoutRemote = logoutAndInvalidateSession;
+
+export async function forgotPassword(email: string): Promise<void> {
+  await api.post("/auth/forgot-password", { email });
+}
+
+export async function resetPassword(
+  token: string,
+  new_password: string,
+): Promise<void> {
+  await api.post("/auth/reset-password", { token, new_password });
+}
+
+export async function verifyEmail(token: string): Promise<TokenPair> {
+  const { data } = await api.post<TokenPair>("/auth/verify-email", { token });
+  return data;
+}
+
+export async function resendVerification(email: string): Promise<void> {
+  await api.post("/auth/resend-verification", { email });
+}
