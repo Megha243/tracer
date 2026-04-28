@@ -42,9 +42,8 @@ const CreateIssue = () => {
     const next: FieldErrors = {};
     const trimmed = title.trim();
     if (!trimmed) next.title = "Title is required.";
-    else if (trimmed.length > 200) {
+    else if (trimmed.length > 200)
       next.title = "Title must be 200 characters or fewer.";
-    }
     return next;
   };
 
