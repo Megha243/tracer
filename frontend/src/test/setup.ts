@@ -1,6 +1,5 @@
 import { afterAll, afterEach, beforeAll } from "vitest";
 
-import { tokenStore } from "../api/tokenStore";
 import { server } from "./server";
 
 beforeAll(() => {
@@ -9,7 +8,6 @@ beforeAll(() => {
 
 afterEach(() => {
   server.resetHandlers();
-  tokenStore.clear();
 });
 
 afterAll(() => {

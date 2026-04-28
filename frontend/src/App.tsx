@@ -1,15 +1,13 @@
 import AppRoutes from "./routes/AppRoutes";
 import SideNav from "./components/SideNav";
-import { useAuth } from "./hooks/useAuth";
+import { AuthProvider } from "./auth/AuthProvider";
+import { useAuthInit } from "./auth/useAuthInit";
+import { useAuth } from "./auth/useAuth";
 
-function App() {
-  const { user, loading } = useAuth();
+function Shell() {
+  const { state } = useAuth();
 
-  if (loading) {
-    return <AppRoutes />;
-  }
-
-  if (!user) {
+  if (state.status !== "authenticated") {
     return <AppRoutes />;
   }
 
@@ -20,6 +18,19 @@ function App() {
         <AppRoutes />
       </div>
     </div>
+  );
+}
+
+function Bootstrap() {
+  useAuthInit();
+  return <Shell />;
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <Bootstrap />
+    </AuthProvider>
   );
 }
 

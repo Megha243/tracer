@@ -1,8 +1,10 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 
+import { authApi } from "../api";
 import { issuesApi } from "../api";
+import { useAuth } from "../auth/useAuth";
 import type { Issue } from "../types/api";
 
 type DashboardStat = {
@@ -19,9 +21,8 @@ function countByStatus(issues: Issue[]): Record<string, number> {
 }
 
 function countHighPriority(issues: Issue[]): number {
-  return issues.filter(
-    (i) => i.priority === "high" || i.priority === "critical",
-  ).length;
+  return issues.filter((i) => i.priority === "high" || i.priority === "critical")
+    .length;
 }
 
 type DashboardQuickLink = {
@@ -49,6 +50,9 @@ const QUICK_LINKS: DashboardQuickLink[] = [
 ];
 
 const Dashboard = () => {
+  const navigate = useNavigate();
+  const { setAnonymous } = useAuth();
+
   const [issues, setIssues] = useState<Issue[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [needsAuth, setNeedsAuth] = useState(false);
@@ -85,41 +89,31 @@ const Dashboard = () => {
     if (!issues) {
       return [
         { label: "Open Issues", value: DASH_PLACEHOLDER, hint: "Needs triage" },
-        {
-          label: "In Progress",
-          value: DASH_PLACEHOLDER,
-          hint: "Actively worked",
-        },
+        { label: "In Progress", value: DASH_PLACEHOLDER, hint: "Actively worked" },
         { label: "Resolved", value: DASH_PLACEHOLDER, hint: "Closed" },
-        {
-          label: "High Priority",
-          value: DASH_PLACEHOLDER,
-          hint: "Escalate today",
-        },
+        { label: "High Priority", value: DASH_PLACEHOLDER, hint: "Escalate today" },
       ];
     }
 
     const byStatus = countByStatus(issues);
-    const open = (byStatus.open ?? 0) + (byStatus.to_do ?? 0);
+    const open = byStatus.open ?? 0;
     const inProgress = byStatus.in_progress ?? 0;
     const resolved = byStatus.closed ?? 0;
     const highPriority = countHighPriority(issues);
 
     return [
       { label: "Open Issues", value: String(open), hint: "Needs triage" },
-      {
-        label: "In Progress",
-        value: String(inProgress),
-        hint: "Actively worked",
-      },
+      { label: "In Progress", value: String(inProgress), hint: "Actively worked" },
       { label: "Resolved", value: String(resolved), hint: "Closed" },
-      {
-        label: "High Priority",
-        value: String(highPriority),
-        hint: "High + critical",
-      },
+      { label: "High Priority", value: String(highPriority), hint: "High + critical" },
     ];
   }, [issues]);
+
+  const onLogout = async () => {
+    await authApi.logoutAndInvalidateSession();
+    setAnonymous();
+    navigate("/login", { replace: true });
+  };
 
   return (
     <div className="dash">
@@ -128,8 +122,7 @@ const Dashboard = () => {
           <p className="dash__kicker">Tracer</p>
           <h1 className="dash__title">Team dashboard</h1>
           <p className="dash__sub">
-            A quick pulse check on work in motion, plus shortcuts to the
-            essentials.
+            A quick pulse check on work in motion, plus shortcuts to the essentials.
           </p>
         </div>
         <div className="dash__heroGlow" aria-hidden="true" />
@@ -137,7 +130,12 @@ const Dashboard = () => {
 
       <main className="dash__main">
         <section className="dash__panel" aria-label="Quick actions">
-          <h2 className="dash__h">Quick actions</h2>
+          <div className="dash__panelHead">
+            <h2 className="dash__h">Quick actions</h2>
+            <button type="button" className="dash__textLink" onClick={onLogout}>
+              Logout
+            </button>
+          </div>
           <div className="dash__cards">
             {QUICK_LINKS.map((item) => (
               <Link
@@ -200,8 +198,7 @@ const Dashboard = () => {
             <div className="dash__stripLeft">
               <div className="dash__stripTitle">Getting started</div>
               <div className="dash__stripDesc">
-                Create your first issue, then use filters to narrow down what to
-                work on.
+                Create your first issue, then use filters to narrow down what to work on.
               </div>
             </div>
             <div className="dash__stripRight">

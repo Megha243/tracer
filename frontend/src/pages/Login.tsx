@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import * as authApi from "../api/auth";
+import { useAuth } from "../auth/useAuth";
 import "./auth.css";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -28,6 +29,13 @@ function extractErrorMessage(error: unknown, fallback: string): string {
 
 const Login = () => {
   const navigate = useNavigate();
+  const { refresh, state } = useAuth();
+
+  useEffect(() => {
+    if (state.status === "authenticated") {
+      navigate("/", { replace: true });
+    }
+  }, [navigate, state.status]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -58,6 +66,7 @@ const Login = () => {
     setSubmitting(true);
     try {
       await authApi.login({ email: email.trim(), password });
+      await refresh();
       navigate("/", { replace: true });
     } catch (error) {
       setFormError(
