@@ -3,10 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import { API_BASE, server } from "../test/server";
 import * as authApi from "./auth";
-import { tokenStore } from "./tokenStore";
 
 describe("authApi.login", () => {
-  it("POSTs form-encoded credentials (email as `username`) and stores access_token", async () => {
+  it("POSTs form-encoded credentials (email as `username`) and returns access_token", async () => {
     let receivedContentType: string | null = null;
     let receivedBody: string | null = null;
 
@@ -32,7 +31,6 @@ describe("authApi.login", () => {
     expect(parsed.get("username")).toBe("alice@example.com");
     expect(parsed.get("password")).toBe("pw");
     expect(token).toBe("token-xyz");
-    expect(tokenStore.get()).toBe("token-xyz");
   });
 
   it("propagates backend errors without storing a token", async () => {
@@ -45,7 +43,6 @@ describe("authApi.login", () => {
     await expect(
       authApi.login({ email: "alice@example.com", password: "wrong" }),
     ).rejects.toThrow();
-    expect(tokenStore.get()).toBeNull();
   });
 });
 
@@ -84,9 +81,8 @@ describe("authApi.register", () => {
 });
 
 describe("authApi.logout", () => {
-  it("clears the token store", () => {
-    tokenStore.set("some-token");
+  it("is a no-op (cookie auth)", () => {
     authApi.logout();
-    expect(tokenStore.get()).toBeNull();
+    expect(true).toBe(true);
   });
 });

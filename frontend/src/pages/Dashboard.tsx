@@ -1,19 +1,15 @@
-import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { authApi, tokenStore } from "../api";
+import { authApi } from "../api";
+import { useAuth } from "../auth/useAuth";
 
 const Dashboard = () => {
   const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!tokenStore.get()) {
-      navigate("/login", { replace: true });
-    }
-  }, [navigate]);
+  const { setAnonymous } = useAuth();
 
   const onLogout = async () => {
     await authApi.logoutAndInvalidateSession();
+    setAnonymous();
     navigate("/login", { replace: true });
   };
 
