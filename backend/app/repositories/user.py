@@ -36,3 +36,9 @@ class UserRepository:
         # refresh re-fetches server-generated columns (id, timestamps)
         await self.db.refresh(user)
         return user
+
+    async def update(self, *, user: User) -> User:
+        """Persist in-place changes on a user."""
+        await self.db.commit()
+        await self.db.refresh(user)
+        return user

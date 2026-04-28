@@ -1,5 +1,9 @@
 import axios from "axios";
-import type { AxiosError, InternalAxiosRequestConfig } from "axios";
+import type {
+  AxiosError,
+  AxiosRequestConfig,
+  InternalAxiosRequestConfig,
+} from "axios";
 
 import type { RefreshResponse } from "../types/api";
 
@@ -10,9 +14,34 @@ export const api = axios.create({
   withCredentials: true,
 });
 
-type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
+declare module "axios" {
+  export interface AxiosRequestConfig {
+    skipAuthRefresh?: boolean;
+  }
+}
+
+export type ApiRequestConfig = AxiosRequestConfig & {
+  skipAuthRefresh?: boolean;
+};
+
+type RetriableConfig = InternalAxiosRequestConfig & {
+  _retried?: boolean;
+  skipAuthRefresh?: boolean;
+};
 
 let refreshPromise: Promise<string | null> | null = null;
+
+function redirectToLogin(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    window.location.replace("/login");
+  } catch {
+    // Ignore non-browser/test navigation errors.
+  }
+}
 
 async function refreshAccessToken(): Promise<string | null> {
   try {
@@ -33,8 +62,15 @@ api.interceptors.response.use(
     const original = error.config as RetriableConfig | undefined;
     const status = error.response?.status;
     const isRefreshCall = original?.url?.includes("/auth/refresh") ?? false;
+    const skipAuthRefresh = original?.skipAuthRefresh ?? false;
 
-    if (status === 401 && original && !original._retried && !isRefreshCall) {
+    if (
+      status === 401 &&
+      original &&
+      !original._retried &&
+      !isRefreshCall &&
+      !skipAuthRefresh
+    ) {
       original._retried = true;
 
       refreshPromise ??= refreshAccessToken().finally(() => {
@@ -44,9 +80,7 @@ api.interceptors.response.use(
       const newToken = await refreshPromise;
       if (newToken) return api.request(original);
 
-      if (typeof window !== "undefined") {
-        window.location.replace("/login");
-      }
+      redirectToLogin();
     }
 
     return Promise.reject(error);

@@ -1,35 +1,24 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+
 import * as authApi from "../api/auth";
 import { useAuth } from "../auth/useAuth";
+import { extractErrorMessage } from "../utils/errors";
 import "./auth.css";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type FieldErrors = Partial<Record<"email" | "password", string>>;
 
-function extractErrorMessage(error: unknown, fallback: string): string {
-  if (axios.isAxiosError(error)) {
-    const detail = error.response?.data as
-      | { detail?: unknown; message?: unknown }
-      | string
-      | undefined;
-    if (typeof detail === "string") return detail;
-    if (detail && typeof detail === "object") {
-      if (typeof detail.detail === "string") return detail.detail;
-      if (typeof detail.message === "string") return detail.message;
-    }
-    if (error.code === "ECONNABORTED")
-      return "Request timed out. Please try again.";
-    if (!error.response) return "Cannot reach the server. Check your connection.";
-  }
-  return fallback;
-}
-
 const Login = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { refresh, state } = useAuth();
+  const justRegistered =
+    typeof location.state === "object" &&
+    location.state !== null &&
+    "justRegistered" in location.state &&
+    location.state.justRegistered === true;
 
   useEffect(() => {
     if (state.status === "authenticated") {
@@ -44,13 +33,21 @@ const Login = () => {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const redirectTo =
+    typeof location.state === "object" &&
+    location.state !== null &&
+    "from" in location.state &&
+    typeof location.state.from === "string"
+      ? location.state.from
+      : "/";
 
   const validate = (): FieldErrors => {
     const next: FieldErrors = {};
     const trimmedEmail = email.trim();
     if (!trimmedEmail) next.email = "Email is required.";
-    else if (!EMAIL_RE.test(trimmedEmail))
+    else if (!EMAIL_RE.test(trimmedEmail)) {
       next.email = "Enter a valid email address.";
+    }
     if (!password) next.password = "Password is required.";
     return next;
   };
@@ -67,11 +64,9 @@ const Login = () => {
     try {
       await authApi.login({ email: email.trim(), password });
       await refresh();
-      navigate("/", { replace: true });
+      navigate(redirectTo, { replace: true });
     } catch (error) {
-      setFormError(
-        extractErrorMessage(error, "Invalid email or password."),
-      );
+      setFormError(extractErrorMessage(error, "Invalid email or password."));
     } finally {
       setSubmitting(false);
     }
@@ -84,9 +79,13 @@ const Login = () => {
         <h1 className="auth-title" id="login-title">
           Welcome back
         </h1>
-        <p className="auth-subtitle">
-          Sign in to continue tracking your issues.
-        </p>
+        <p className="auth-subtitle">Sign in to continue tracking your issues.</p>
+
+        {justRegistered && (
+          <div className="auth-alert auth-alert--success" role="status">
+            Account created. Sign in with your new credentials.
+          </div>
+        )}
 
         {formError && (
           <div className="auth-alert" role="alert">
@@ -109,9 +108,7 @@ const Login = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={Boolean(errors.email)}
-              aria-describedby={
-                errors.email ? "login-email-error" : undefined
-              }
+              aria-describedby={errors.email ? "login-email-error" : undefined}
               disabled={submitting}
               required
               autoFocus
@@ -137,9 +134,7 @@ const Login = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={Boolean(errors.password)}
-                aria-describedby={
-                  errors.password ? "login-password-error" : undefined
-                }
+                aria-describedby={errors.password ? "login-password-error" : undefined}
                 disabled={submitting}
                 required
               />
@@ -160,13 +155,6 @@ const Login = () => {
             )}
           </div>
 
-          <div className="auth-row">
-            <span />
-            <Link to="/forgot-password" className="auth-link">
-              Forgot password?
-            </Link>
-          </div>
-
           <button
             type="submit"
             className="auth-submit"
@@ -174,7 +162,7 @@ const Login = () => {
             aria-busy={submitting}
           >
             {submitting && <span className="auth-spinner" aria-hidden="true" />}
-            {submitting ? "Signing in…" : "Sign in"}
+            {submitting ? "Signing in..." : "Sign in"}
           </button>
         </form>
 

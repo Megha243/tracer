@@ -3,6 +3,7 @@ import type {
   RegisterRequest,
   User,
 } from "../types/api";
+import { authStore } from "../auth/authStore";
 import { api } from "./client";
 
 export async function register(payload: RegisterRequest): Promise<User> {
@@ -11,7 +12,7 @@ export async function register(payload: RegisterRequest): Promise<User> {
 }
 
 export async function me(): Promise<User> {
-  const { data } = await api.get<User>("/auth/me");
+  const { data } = await api.get<User>("/auth/me", { skipAuthRefresh: true });
   return data;
 }
 
@@ -36,5 +37,9 @@ export async function logoutAndInvalidateSession(): Promise<void> {
     await api.post("/auth/logout", null, { withCredentials: true });
   } catch {
     // Ignore server errors: we still clear local auth state.
+  } finally {
+    authStore.clear();
   }
 }
+
+export const logoutRemote = logoutAndInvalidateSession;

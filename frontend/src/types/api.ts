@@ -1,4 +1,4 @@
-export type IssueStatus = "open" | "in_progress" | "closed" | "to_do";
+export type IssueStatus = "open" | "in_progress" | "closed";
 export type IssuePriority = "low" | "medium" | "high" | "critical";
 
 export interface User {
@@ -20,7 +20,7 @@ export interface Comment {
   id: number;
   body: string;
   issue_id: number;
-  author_id: number | null;
+  author_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -31,8 +31,8 @@ export interface Issue {
   description: string | null;
   status: IssueStatus;
   priority: IssuePriority;
-  assignee_id: number | null;
-  created_by: number;
+  assignee_id: string | null;
+  created_by: string;
   created_at: string;
   updated_at: string;
   tags: Tag[];
@@ -44,7 +44,7 @@ export interface IssueCreateRequest {
   description?: string | null;
   status?: IssueStatus;
   priority?: IssuePriority;
-  assignee_id?: number | null;
+  assignee_id?: string | null;
 }
 
 export interface IssueUpdateRequest {
@@ -52,13 +52,13 @@ export interface IssueUpdateRequest {
   description?: string | null;
   status?: IssueStatus;
   priority?: IssuePriority;
-  assignee_id?: number | null;
+  assignee_id?: string | null;
 }
 
 export interface IssueFilters {
   status?: IssueStatus;
   priority?: IssuePriority;
-  assignee?: number;
+  assignee?: string;
   q?: string;
 }
 

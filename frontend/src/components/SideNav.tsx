@@ -1,11 +1,18 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 
 import { authApi } from "../api";
-import { useAuth } from "../hooks/useAuth";
+import { useAuth } from "../auth/useAuth";
+import type { User } from "../types/api";
 
 type SideNavItem = {
   to: string;
   label: string;
+};
+
+type SideNavProps = {
+  user: User;
+  theme: "light" | "dark";
+  onToggleTheme: () => void;
 };
 
 const NAV: SideNavItem[] = [
@@ -14,8 +21,15 @@ const NAV: SideNavItem[] = [
   { to: "/issues/create", label: "New issue" },
 ];
 
-const SideNav = () => {
-  const { user, loading } = useAuth();
+const SideNav = ({ user, theme, onToggleTheme }: SideNavProps) => {
+  const navigate = useNavigate();
+  const { setAnonymous } = useAuth();
+
+  async function onLogout() {
+    await authApi.logoutRemote();
+    setAnonymous();
+    navigate("/login", { replace: true });
+  }
 
   return (
     <aside className="snav" aria-label="Primary">
@@ -43,38 +57,36 @@ const SideNav = () => {
         ))}
       </nav>
 
+      <button
+        type="button"
+        className="snav__themeToggle"
+        onClick={onToggleTheme}
+        aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
+      >
+        <span className="snav__themeToggleLabel">Theme</span>
+        <span className="snav__themeToggleValue">
+          {theme === "light" ? "Light" : "Dark"}
+        </span>
+      </button>
+
       <div className="snav__footer">
-        {loading ? (
-          <span className="snav__metaMuted">Checking session…</span>
-        ) : user ? (
-          <>
-            <NavLink to="/profile" className="snav__metaLink">
-              Profile
-            </NavLink>
-            <span className="snav__sep" aria-hidden="true">
-              ·
-            </span>
-            <button
-              type="button"
-              className="snav__metaButton"
-              onClick={() => void authApi.logoutRemote()}
-            >
-              Logout
-            </button>
-          </>
-        ) : (
-          <>
-            <NavLink to="/login" className="snav__metaLink">
-              Login
-            </NavLink>
-            <span className="snav__sep" aria-hidden="true">
-              ·
-            </span>
-            <NavLink to="/register" className="snav__metaLink">
-              Register
-            </NavLink>
-          </>
-        )}
+        <div className="snav__identity">
+          <span className="snav__identityName">{user.username}</span>
+          <span className="snav__identityEmail">{user.email}</span>
+        </div>
+        <NavLink to="/profile" className="snav__metaLink">
+          Profile
+        </NavLink>
+        <span className="snav__sep" aria-hidden="true">
+          ·
+        </span>
+        <button
+          type="button"
+          className="snav__metaButton"
+          onClick={() => void onLogout()}
+        >
+          Logout
+        </button>
       </div>
     </aside>
   );
