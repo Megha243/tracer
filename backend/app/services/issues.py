@@ -88,6 +88,7 @@ class IssueService:
                     "allowed": sorted(s.value for s in allowed),
                 },
             )
+
     async def delete(self, *, issue_id: int) -> None:
         issue = await self.get(issue_id=issue_id)
         await self.repo.delete(issue=issue)
