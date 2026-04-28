@@ -4,7 +4,7 @@ from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.models.issue import Issue
 
@@ -23,7 +23,12 @@ class IssueRepository:
         stmt = (
             select(Issue)
             .where(Issue.id == issue_id)
-            .options(selectinload(Issue.tags), selectinload(Issue.comments))
+            .options(
+                selectinload(Issue.tags),
+                selectinload(Issue.comments),
+                joinedload(Issue.creator),
+                joinedload(Issue.assignee),
+            )
         )
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
@@ -38,7 +43,12 @@ class IssueRepository:
         offset: int = 0,
         limit: int = 50,
     ) -> list[Issue]:
-        stmt = select(Issue).options(selectinload(Issue.tags), selectinload(Issue.comments))
+        stmt = select(Issue).options(
+            selectinload(Issue.tags),
+            selectinload(Issue.comments),
+            joinedload(Issue.creator),
+            joinedload(Issue.assignee),
+        )
 
         if status:
             stmt = stmt.where(Issue.status == status)

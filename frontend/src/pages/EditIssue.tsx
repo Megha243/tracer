@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import * as issuesApi from "../api/issues";
+import * as usersApi from "../api/users";
 import type {
   IssuePriority,
   IssueStatus,
   IssueUpdateRequest,
+  User,
 } from "../types/api";
 import {
   extractErrorMessage,
@@ -26,6 +28,7 @@ type FormState = {
   description: string;
   status: IssueStatus;
   priority: IssuePriority;
+  assignee_id: string;
 };
 
 const diffPayload = (
@@ -39,6 +42,9 @@ const diffPayload = (
   }
   if (baseline.status !== current.status) diff.status = current.status;
   if (baseline.priority !== current.priority) diff.priority = current.priority;
+  if (baseline.assignee_id !== current.assignee_id) {
+    diff.assignee_id = current.assignee_id || null;
+  }
   return diff;
 };
 
@@ -49,6 +55,7 @@ const EditIssue = () => {
 
   const [baseline, setBaseline] = useState<FormState | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
+  const [users, setUsers] = useState<User[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -60,6 +67,10 @@ const EditIssue = () => {
   const [submitting, setSubmitting] = useState(false);
 
   const invalidId = !Number.isFinite(issueId);
+
+  useEffect(() => {
+    usersApi.listUsers().then(setUsers).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (invalidId) return;
@@ -75,6 +86,7 @@ const EditIssue = () => {
           description: issue.description ?? "",
           status: issue.status,
           priority: issue.priority,
+          assignee_id: issue.assignee_id ?? "",
         };
         setBaseline(state);
         setForm(state);
@@ -342,6 +354,31 @@ const EditIssue = () => {
                   ))}
                 </select>
               </div>
+            </div>
+
+            <div className="issues-field">
+              <label htmlFor="edit-assignee">Assignee</label>
+              <select
+                id="edit-assignee"
+                className="issues-select"
+                value={form.assignee_id}
+                onChange={(e) =>
+                  setForm((f) =>
+                    f ? { ...f, assignee_id: e.target.value } : f,
+                  )
+                }
+                disabled={submitting}
+              >
+                <option value="">Unassigned</option>
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.username} ({u.email})
+                  </option>
+                ))}
+              </select>
+              <span className="issues-field-hint">
+                Reassign to a different team member if needed.
+              </span>
             </div>
 
             <div className="issues-form-actions">

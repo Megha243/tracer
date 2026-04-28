@@ -37,6 +37,12 @@ class UserRepository:
         await self.db.refresh(user)
         return user
 
+    async def list_all(self) -> list[User]:
+        """Return all active users, ordered by username."""
+        stmt = select(User).where(User.is_active.is_(True)).order_by(User.username)
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+
     async def update(self, *, user: User) -> User:
         """Persist in-place changes on a user."""
         await self.db.commit()
