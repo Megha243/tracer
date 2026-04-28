@@ -2,21 +2,12 @@ import axios from "axios";
 import type { AxiosError, InternalAxiosRequestConfig } from "axios";
 
 import type { RefreshResponse } from "../types/api";
-import { tokenStore } from "./tokenStore";
 
 const baseURL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api/v1";
 
 export const api = axios.create({
   baseURL,
   withCredentials: true,
-});
-
-api.interceptors.request.use((config) => {
-  const token = tokenStore.get();
-  if (token) {
-    config.headers.set("Authorization", `Bearer ${token}`);
-  }
-  return config;
 });
 
 type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
@@ -30,10 +21,8 @@ async function refreshAccessToken(): Promise<string | null> {
       null,
       { withCredentials: true },
     );
-    tokenStore.set(data.access_token);
     return data.access_token;
   } catch {
-    tokenStore.clear();
     return null;
   }
 }
@@ -53,10 +42,7 @@ api.interceptors.response.use(
       });
 
       const newToken = await refreshPromise;
-      if (newToken) {
-        original.headers.set("Authorization", `Bearer ${newToken}`);
-        return api.request(original);
-      }
+      if (newToken) return api.request(original);
 
       if (typeof window !== "undefined") {
         window.location.replace("/login");

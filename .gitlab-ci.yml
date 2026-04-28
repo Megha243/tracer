@@ -15,6 +15,10 @@ default:
 frontend-lint:
   stage: lint
   image: node:20
+  rules:
+    - changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
   script:
     - cd frontend
     - npm ci
@@ -23,6 +27,10 @@ frontend-lint:
 frontend-test:
   stage: test
   image: node:20
+  rules:
+    - changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
   script:
     - cd frontend
     - npm ci
@@ -31,6 +39,10 @@ frontend-test:
 backend-lint:
   stage: lint
   image: python:3.11
+  rules:
+    - changes:
+        - backend/**/*
+        - .gitlab-ci.yml
   script:
     - cd backend
     - pip install ruff
@@ -39,6 +51,10 @@ backend-lint:
 backend-test:
   stage: test
   image: python:3.11
+  rules:
+    - changes:
+        - backend/**/*
+        - .gitlab-ci.yml
   variables:
     DATABASE_URL: "sqlite+aiosqlite:///:memory:"
     SECRET_KEY: "ci-test-secret"
@@ -53,6 +69,10 @@ backend-build-image:
   image:
     name: gcr.io/kaniko-project/executor:debug
     entrypoint: [""]
+  rules:
+    - changes:
+        - backend/**/*
+        - .gitlab-ci.yml
   script:
     - mkdir -p /kaniko/.docker
     - |
@@ -85,6 +105,10 @@ backend-deploy:
 frontend-build:
   stage: build
   image: node:20
+  rules:
+    - changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
   script:
     - cd frontend
     - npm ci

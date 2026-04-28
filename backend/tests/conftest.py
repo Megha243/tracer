@@ -1,7 +1,7 @@
 """Test suite configuration.
 
 Uses a fresh in-memory SQLite database per test so tests are fully
-isolated and don't touch the dev tracer.db file.
+isolated and don't touch any developer or hosted Postgres database.
 """
 
 import asyncio

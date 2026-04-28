@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import * as authApi from "../api/auth";
 import { extractErrorMessage } from "../utils/errors";
+import { useAuth } from "../auth/useAuth";
 import "./auth.css";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -10,6 +11,13 @@ type FieldErrors = Partial<Record<"email" | "password", string>>;
 
 const Login = () => {
   const navigate = useNavigate();
+  const { refresh, state } = useAuth();
+
+  useEffect(() => {
+    if (state.status === "authenticated") {
+      navigate("/", { replace: true });
+    }
+  }, [navigate, state.status]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,6 +48,7 @@ const Login = () => {
     setSubmitting(true);
     try {
       await authApi.login({ email: email.trim(), password });
+      await refresh();
       navigate("/", { replace: true });
     } catch (error) {
       setFormError(
