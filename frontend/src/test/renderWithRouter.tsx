@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import type { MemoryRouterProps } from "react-router-dom";
 import { render } from "@testing-library/react";
 import type { RenderOptions } from "@testing-library/react";
+/* eslint-disable react-refresh/only-export-components */
 
 import { AuthProvider } from "../auth/AuthProvider";
 import { useAuth } from "../auth/useAuth";
@@ -23,7 +24,11 @@ const TEST_USER: User = {
   created_at: "2026-04-24T00:00:00Z",
 };
 
-function AuthSeed({ authStatus }: { authStatus: RenderWithRouterOptions["authStatus"] }) {
+const AuthSeed = ({
+  authStatus,
+}: {
+  authStatus: RenderWithRouterOptions["authStatus"];
+}) => {
   const { setAnonymous, setAuthenticated } = useAuth();
 
   useEffect(() => {
@@ -38,7 +43,7 @@ function AuthSeed({ authStatus }: { authStatus: RenderWithRouterOptions["authSta
   }, [authStatus, setAnonymous, setAuthenticated]);
 
   return null;
-}
+};
 
 export function renderWithRouter(
   ui: ReactNode,

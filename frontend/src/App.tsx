@@ -3,9 +3,11 @@ import SideNav from "./components/SideNav";
 import { AuthProvider } from "./auth/AuthProvider";
 import { useAuthInit } from "./auth/useAuthInit";
 import { useAuth } from "./auth/useAuth";
+import { useTheme } from "./theme/useTheme";
 
 function Shell() {
   const { state } = useAuth();
+  const { theme, toggleTheme } = useTheme();
 
   if (state.status !== "authenticated") {
     return <AppRoutes />;
@@ -13,7 +15,7 @@ function Shell() {
 
   return (
     <div className="appShell">
-      <SideNav />
+      <SideNav theme={theme} onToggleTheme={toggleTheme} />
       <div className="appShell__main">
         <AppRoutes />
       </div>

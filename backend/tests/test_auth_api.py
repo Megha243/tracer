@@ -438,3 +438,18 @@ class TestAuthLogging:
         assert r.status_code == 401
         warnings = [rec for rec in caplog.records if rec.levelno == logging.WARNING]
         assert any("refresh failed" in rec.getMessage() for rec in warnings)
+
+    def test_refresh_missing_token_logged_as_debug_not_warning(self, client, caplog):
+        import logging
+
+        with caplog.at_level(logging.DEBUG, logger="app.api.v1.auth"):
+            r = client.post(REFRESH_URL)
+        assert r.status_code == 401
+        assert any(
+            rec.levelno == logging.DEBUG and "refresh skipped" in rec.getMessage()
+            for rec in caplog.records
+        )
+        assert not any(
+            rec.levelno == logging.WARNING and "missing_token" in rec.getMessage()
+            for rec in caplog.records
+        )

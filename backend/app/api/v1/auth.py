@@ -94,7 +94,7 @@ async def refresh(
     client_ip = request.client.host if request.client else "-"
     token = (body.refresh_token if body else None) or cookie_refresh
     if not token:
-        logger.warning("refresh failed ip=%s reason=missing_token", client_ip)
+        logger.debug("refresh skipped ip=%s reason=missing_token", client_ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing refresh token"
         )

@@ -8,13 +8,18 @@ type SideNavItem = {
   label: string;
 };
 
+type SideNavProps = {
+  theme: "light" | "dark";
+  onToggleTheme: () => void;
+};
+
 const NAV: SideNavItem[] = [
   { to: "/", label: "Dashboard" },
   { to: "/issues", label: "Issues" },
   { to: "/issues/create", label: "New issue" },
 ];
 
-const SideNav = () => {
+const SideNav = ({ theme, onToggleTheme }: SideNavProps) => {
   const { state, setAnonymous } = useAuth();
 
   const user = state.user;
@@ -50,6 +55,18 @@ const SideNav = () => {
           </NavLink>
         ))}
       </nav>
+
+      <button
+        type="button"
+        className="snav__themeToggle"
+        onClick={onToggleTheme}
+        aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
+      >
+        <span className="snav__themeToggleLabel">Theme</span>
+        <span className="snav__themeToggleValue">
+          {theme === "light" ? "Light" : "Dark"}
+        </span>
+      </button>
 
       <div className="snav__footer">
         {loading ? (
