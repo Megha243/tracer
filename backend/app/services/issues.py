@@ -52,8 +52,13 @@ class IssueService:
             limit=limit,
         )
 
-    async def update(self, *, issue_id: int, data: IssueUpdate) -> Issue:
+    async def update(self, *, issue_id: int, data: IssueUpdate, current_user: User) -> Issue:
         issue = await self.get(issue_id=issue_id)
+        if issue.created_by != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the issue creator can update this issue",
+            )
 
         if data.status is not None:
             self._validate_status_transition(
@@ -89,6 +94,11 @@ class IssueService:
                 },
             )
 
-    async def delete(self, *, issue_id: int) -> None:
+    async def delete(self, *, issue_id: int, current_user: User) -> None:
         issue = await self.get(issue_id=issue_id)
+        if issue.created_by != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the issue creator can delete this issue",
+            )
         await self.repo.delete(issue=issue)

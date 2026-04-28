@@ -98,7 +98,7 @@ class AuthService:
             f"{link}\n\n"
             "If you didn't create this account, you can ignore this email.\n"
         )
-        self.emailer.send(
+        await self.emailer.send(
             to_email=user.email,
             subject="Verify your Tracer email",
             text=body,
@@ -156,7 +156,7 @@ class AuthService:
             f"{link}\n\n"
             "If you didn't request this, you can ignore this email.\n"
         )
-        self.emailer.send(
+        await self.emailer.send(
             to_email=user.email,
             subject="Reset your Tracer password",
             text=body,

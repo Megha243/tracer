@@ -16,8 +16,12 @@ class IssueBase(BaseModel):
     assignee_id: UUID | None = None
 
 
-class IssueCreate(IssueBase):
-    pass
+class IssueCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1)
+    status: IssueStatus = IssueStatus.OPEN
+    priority: IssuePriority = IssuePriority.MEDIUM
+    assignee_id: UUID
 
 
 class IssueUpdate(BaseModel):
