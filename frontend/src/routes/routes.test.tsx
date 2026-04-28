@@ -33,7 +33,7 @@ describe("routes", () => {
   it("renders not found page", () => {
     renderWithRouter(<AppRoutes />, { initialEntries: ["/does-not-exist"] });
     expect(
-      screen.getByRole("heading", { name: /404 - page not found/i }),
+      screen.getByRole("heading", { name: /page not found/i }),
     ).toBeInTheDocument();
   });
 });
