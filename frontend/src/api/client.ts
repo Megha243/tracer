@@ -46,6 +46,14 @@ api.interceptors.response.use(
     const isRefreshCall = original?.url?.includes("/auth/refresh") ?? false;
 
     if (status === 401 && original && !original._retried && !isRefreshCall) {
+      // If the user is logged out (no token), don't try to refresh.
+      if (!tokenStore.get()) {
+        if (typeof window !== "undefined") {
+          window.location.replace("/login");
+        }
+        return Promise.reject(error);
+      }
+
       original._retried = true;
 
       refreshPromise ??= refreshAccessToken().finally(() => {

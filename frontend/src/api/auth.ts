@@ -29,3 +29,14 @@ export async function login(payload: LoginRequest): Promise<string> {
 export function logout(): void {
   tokenStore.clear();
 }
+
+export async function logoutAndInvalidateSession(): Promise<void> {
+  try {
+    // Backend supports logout via refresh cookie or body; we use cookie path.
+    await api.post("/auth/logout", null, { withCredentials: true });
+  } catch {
+    // Ignore server errors: we still clear local auth state.
+  } finally {
+    tokenStore.clear();
+  }
+}
