@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
+import { Link } from "react-router-dom";
 import * as authApi from "../api/auth";
+import { extractErrorMessage } from "../utils/errors";
 import "./auth.css";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -23,27 +23,7 @@ function scorePassword(pw: string): number {
   return Math.min(score, 4);
 }
 
-function extractErrorMessage(error: unknown, fallback: string): string {
-  if (axios.isAxiosError(error)) {
-    const detail = error.response?.data as
-      | { detail?: unknown; message?: unknown }
-      | string
-      | undefined;
-    if (typeof detail === "string") return detail;
-    if (detail && typeof detail === "object") {
-      if (typeof detail.detail === "string") return detail.detail;
-      if (typeof detail.message === "string") return detail.message;
-    }
-    if (error.code === "ECONNABORTED")
-      return "Request timed out. Please try again.";
-    if (!error.response) return "Cannot reach the server. Check your connection.";
-  }
-  return fallback;
-}
-
 const Register = () => {
-  const navigate = useNavigate();
-
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -53,6 +33,9 @@ const Register = () => {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [registered, setRegistered] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState(false);
 
   const strength = useMemo(() => scorePassword(password), [password]);
 
@@ -98,10 +81,7 @@ const Register = () => {
         email: email.trim(),
         password,
       });
-      navigate("/login", {
-        replace: true,
-        state: { justRegistered: true, username: username.trim() },
-      });
+      setRegistered(true);
     } catch (error) {
       setFormError(
         extractErrorMessage(error, "Could not create your account."),
@@ -110,6 +90,62 @@ const Register = () => {
       setSubmitting(false);
     }
   };
+
+  const onResend = async () => {
+    setResending(true);
+    try {
+      await authApi.resendVerification(email.trim());
+      setResent(true);
+    } catch {
+      // Silently ignore — the backend always returns 204
+    } finally {
+      setResending(false);
+    }
+  };
+
+  if (registered) {
+    return (
+      <main className="auth-page">
+        <section className="auth-card">
+          <p className="auth-brand">Tracer</p>
+          <h1 className="auth-title">Check your email</h1>
+          <p className="auth-subtitle">
+            We sent a verification link to{" "}
+            <strong>{email.trim()}</strong>. Click the link to verify your
+            account and get started.
+          </p>
+          <p className="auth-hint" style={{ marginTop: 8 }}>
+            The link expires in 24 hours.
+          </p>
+
+          {resent && (
+            <div className="auth-alert auth-alert--success" role="status" style={{ marginTop: 16 }}>
+              Verification email resent.
+            </div>
+          )}
+
+          <div style={{ marginTop: 20, display: "flex", flexDirection: "column", gap: 12 }}>
+            <button
+              type="button"
+              className="auth-submit"
+              onClick={onResend}
+              disabled={resending || resent}
+              style={{ background: "transparent", color: "var(--accent)", border: "1px solid var(--accent)" }}
+            >
+              {resending ? "Sending..." : resent ? "Email resent" : "Resend verification email"}
+            </button>
+          </div>
+
+          <p className="auth-footer">
+            Already verified?{" "}
+            <Link to="/login" className="auth-link">
+              Sign in
+            </Link>
+          </p>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="auth-page">

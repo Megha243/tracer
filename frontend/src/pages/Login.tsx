@@ -1,35 +1,24 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+
 import * as authApi from "../api/auth";
 import { useAuth } from "../auth/useAuth";
+import { extractErrorMessage } from "../utils/errors";
 import "./auth.css";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type FieldErrors = Partial<Record<"email" | "password", string>>;
 
-function extractErrorMessage(error: unknown, fallback: string): string {
-  if (axios.isAxiosError(error)) {
-    const detail = error.response?.data as
-      | { detail?: unknown; message?: unknown }
-      | string
-      | undefined;
-    if (typeof detail === "string") return detail;
-    if (detail && typeof detail === "object") {
-      if (typeof detail.detail === "string") return detail.detail;
-      if (typeof detail.message === "string") return detail.message;
-    }
-    if (error.code === "ECONNABORTED")
-      return "Request timed out. Please try again.";
-    if (!error.response) return "Cannot reach the server. Check your connection.";
-  }
-  return fallback;
-}
-
 const Login = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { refresh, state } = useAuth();
+  const justRegistered =
+    typeof location.state === "object" &&
+    location.state !== null &&
+    "justRegistered" in location.state &&
+    location.state.justRegistered === true;
 
   useEffect(() => {
     if (state.status === "authenticated") {
@@ -44,13 +33,24 @@ const Login = () => {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [unverified, setUnverified] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState(false);
+  const redirectTo =
+    typeof location.state === "object" &&
+    location.state !== null &&
+    "from" in location.state &&
+    typeof location.state.from === "string"
+      ? location.state.from
+      : "/";
 
   const validate = (): FieldErrors => {
     const next: FieldErrors = {};
     const trimmedEmail = email.trim();
     if (!trimmedEmail) next.email = "Email is required.";
-    else if (!EMAIL_RE.test(trimmedEmail))
+    else if (!EMAIL_RE.test(trimmedEmail)) {
       next.email = "Enter a valid email address.";
+    }
     if (!password) next.password = "Password is required.";
     return next;
   };
@@ -67,13 +67,31 @@ const Login = () => {
     try {
       await authApi.login({ email: email.trim(), password });
       await refresh();
-      navigate("/", { replace: true });
+      navigate(redirectTo, { replace: true });
     } catch (error) {
-      setFormError(
-        extractErrorMessage(error, "Invalid email or password."),
-      );
+      const msg = extractErrorMessage(error, "Invalid email or password.");
+      if (msg.toLowerCase().includes("not verified")) {
+        setUnverified(true);
+        setFormError("Your email is not verified yet. Check your inbox or resend the verification link.");
+      } else {
+        setUnverified(false);
+        setFormError(msg);
+      }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const onResend = async () => {
+    if (!email.trim()) return;
+    setResending(true);
+    try {
+      await authApi.resendVerification(email.trim());
+      setResent(true);
+    } catch {
+      // Backend always returns 204
+    } finally {
+      setResending(false);
     }
   };
 
@@ -84,13 +102,36 @@ const Login = () => {
         <h1 className="auth-title" id="login-title">
           Welcome back
         </h1>
-        <p className="auth-subtitle">
-          Sign in to continue tracking your issues.
-        </p>
+        <p className="auth-subtitle">Sign in to continue tracking your issues.</p>
+
+        {justRegistered && (
+          <div className="auth-alert auth-alert--success" role="status">
+            Account created. Please check your email to verify your account, then sign in.
+          </div>
+        )}
 
         {formError && (
           <div className="auth-alert" role="alert">
             {formError}
+            {unverified && (
+              <div style={{ marginTop: 8 }}>
+                {resent ? (
+                  <span style={{ fontSize: "13px", color: "#16a34a" }}>
+                    Verification email resent. Check your inbox.
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="auth-link"
+                    onClick={onResend}
+                    disabled={resending}
+                    style={{ fontSize: "13px", background: "none", border: "none", cursor: "pointer", padding: 0, textDecoration: "underline" }}
+                  >
+                    {resending ? "Sending..." : "Resend verification email"}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -109,9 +150,7 @@ const Login = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={Boolean(errors.email)}
-              aria-describedby={
-                errors.email ? "login-email-error" : undefined
-              }
+              aria-describedby={errors.email ? "login-email-error" : undefined}
               disabled={submitting}
               required
               autoFocus
@@ -124,9 +163,14 @@ const Login = () => {
           </div>
 
           <div className="auth-field">
-            <label className="auth-label" htmlFor="login-password">
-              Password
-            </label>
+            <div className="auth-row">
+              <label className="auth-label" htmlFor="login-password">
+                Password
+              </label>
+              <Link to="/forgot-password" className="auth-link" style={{ fontSize: "13px" }}>
+                Forgot password?
+              </Link>
+            </div>
             <div className="auth-input-wrapper">
               <input
                 id="login-password"
@@ -137,9 +181,7 @@ const Login = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={Boolean(errors.password)}
-                aria-describedby={
-                  errors.password ? "login-password-error" : undefined
-                }
+                aria-describedby={errors.password ? "login-password-error" : undefined}
                 disabled={submitting}
                 required
               />
@@ -160,13 +202,6 @@ const Login = () => {
             )}
           </div>
 
-          <div className="auth-row">
-            <span />
-            <Link to="/forgot-password" className="auth-link">
-              Forgot password?
-            </Link>
-          </div>
-
           <button
             type="submit"
             className="auth-submit"
@@ -174,7 +209,7 @@ const Login = () => {
             aria-busy={submitting}
           >
             {submitting && <span className="auth-spinner" aria-hidden="true" />}
-            {submitting ? "Signing in…" : "Sign in"}
+            {submitting ? "Signing in..." : "Sign in"}
           </button>
         </form>
 

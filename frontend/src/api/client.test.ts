@@ -83,25 +83,26 @@ describe("api client — 401 auto-refresh", () => {
   });
 
   it("clears token when refresh fails", async () => {
-    const originalWindow = globalThis.window;
-    // Stub window.location so the redirect branch doesn't throw
-    Object.defineProperty(globalThis, "window", {
-      value: { location: { replace: () => {} } },
-      configurable: true,
-    });
-
     server.use(
       http.get(`${API_BASE}/issues`, () => new HttpResponse(null, { status: 401 })),
       http.post(`${API_BASE}/auth/refresh`, () => new HttpResponse(null, { status: 401 })),
     );
 
     await expect(api.get("/issues")).rejects.toThrow();
+  });
 
-    if (originalWindow === undefined) {
-      Object.defineProperty(globalThis, "window", {
-        value: undefined,
-        configurable: true,
-      });
-    }
+  it("does not refresh auth/me when there is no session", async () => {
+    let refreshCalls = 0;
+
+    server.use(
+      http.get(`${API_BASE}/auth/me`, () => new HttpResponse(null, { status: 401 })),
+      http.post(`${API_BASE}/auth/refresh`, () => {
+        refreshCalls += 1;
+        return new HttpResponse(null, { status: 401 });
+      }),
+    );
+
+    await expect(api.get("/auth/me", { skipAuthRefresh: true })).rejects.toThrow();
+    expect(refreshCalls).toBe(0);
   });
 });

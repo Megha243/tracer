@@ -48,8 +48,20 @@ class AuthService:
         self.email_tokens = EmailTokenRepository(db)
         self.emailer = Emailer()
 
+    @staticmethod
+    def _frontend_url(origin: str | None) -> str:
+        """Return the frontend base URL to use in email links.
+
+        Prefer the Origin header from the request so that whichever frontend
+        (localhost, Netlify deploy-preview, stable Netlify URL) triggered the
+        action gets its own link.  Falls back to the configured default.
+        """
+        if origin:
+            return origin.rstrip("/")
+        return settings.FRONTEND_PUBLIC_URL.rstrip("/")
+
     # ---------- Registration ----------
-    async def register(self, data: UserCreate) -> User:
+    async def register(self, data: UserCreate, *, origin: str | None = None) -> User:
         """Create a user if email and username are both free."""
         if await self.users.get_by_email(data.email):
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Email already registered")
@@ -64,10 +76,10 @@ class AuthService:
         )
 
         # Send verification email (best effort). User starts unverified.
-        await self.send_verification_email(user)
+        await self.send_verification_email(user, origin=origin)
         return user
 
-    async def send_verification_email(self, user: User) -> None:
+    async def send_verification_email(self, user: User, *, origin: str | None = None) -> None:
         token = secrets.token_urlsafe(48)
         token_hash = _hash_token(token)
         expires_at = datetime.now(UTC) + timedelta(hours=24)
@@ -78,7 +90,8 @@ class AuthService:
             expires_at=expires_at,
         )
 
-        link = f"{settings.FRONTEND_PUBLIC_URL}/verify-email?token={token}"
+        base = self._frontend_url(origin)
+        link = f"{base}/verify-email?token={token}"
         body = (
             "Welcome to Tracer!\n\n"
             "Verify your email by opening this link:\n"
@@ -91,7 +104,8 @@ class AuthService:
             text=body,
         )
 
-    async def verify_email(self, token: str) -> None:
+    async def verify_email(self, token: str) -> TokenPair:
+        """Verify email and auto-login by returning a token pair."""
         token_hash = _hash_token(token)
         row = await self.email_tokens.get_valid(
             token_hash=token_hash,
@@ -108,7 +122,17 @@ class AuthService:
         await self.users.update(user=user)
         await self.email_tokens.mark_used(token_hash=token_hash)
 
-    async def forgot_password(self, email: str) -> None:
+        # Auto-login: issue a token pair so the user lands authenticated
+        return await self._issue_token_pair(user)
+
+    async def resend_verification_email(self, email: str, *, origin: str | None = None) -> None:
+        """Resend the verification email. Always 204 to prevent user enumeration."""
+        user = await self.users.get_by_email(email)
+        if user is None or user.is_verified:
+            return
+        await self.send_verification_email(user, origin=origin)
+
+    async def forgot_password(self, email: str, *, origin: str | None = None) -> None:
         # Always return 204 to avoid leaking whether the user exists.
         user = await self.users.get_by_email(email)
         if user is None:
@@ -124,7 +148,8 @@ class AuthService:
             expires_at=expires_at,
         )
 
-        link = f"{settings.FRONTEND_PUBLIC_URL}/reset-password?token={token}"
+        base = self._frontend_url(origin)
+        link = f"{base}/reset-password?token={token}"
         body = (
             "We received a request to reset your Tracer password.\n\n"
             "Reset your password using this link:\n"

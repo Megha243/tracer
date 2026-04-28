@@ -45,6 +45,8 @@ if settings.BACKEND_CORS_ORIGINS:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.BACKEND_CORS_ORIGINS,
+        # Allow any Netlify deploy-preview or branch-deploy subdomain
+        allow_origin_regex=r"https://.*--tracer-frontendd\.netlify\.app",
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
