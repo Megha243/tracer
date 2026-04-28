@@ -7,13 +7,20 @@ def _auth_header(tokens: dict) -> dict[str, str]:
     return {"Authorization": f"Bearer {tokens['access_token']}"}
 
 
+def _get_user_id(client: TestClient, tokens: dict) -> str:
+    r = client.get("/api/v1/auth/me", headers=_auth_header(tokens))
+    assert r.status_code == 200
+    return r.json()["id"]
+
+
 def _create_issue(client: TestClient, tokens: dict) -> int:
+    user_id = _get_user_id(client, tokens)
     payload = {
         "title": "Issue for comments",
-        "description": None,
+        "description": "Test issue description",
         "status": "open",
         "priority": "medium",
-        "assignee_id": None,
+        "assignee_id": user_id,
     }
     r = client.post("/api/v1/issues", json=payload, headers=_auth_header(tokens))
     assert r.status_code == 201, r.text

@@ -12,16 +12,23 @@ def test_issues_requires_auth(client: TestClient) -> None:
     assert r.status_code == 401
 
 
+def _get_user_id(client: TestClient, tokens: dict) -> str:
+    r = client.get("/api/v1/auth/me", headers=_auth_header(tokens))
+    assert r.status_code == 200
+    return r.json()["id"]
+
+
 def test_create_get_update_delete_issue(
     client: TestClient, auth_tokens: dict, user_payload: dict
 ) -> None:
+    user_id = _get_user_id(client, auth_tokens)
     # Create
     payload = {
         "title": "Broken login button",
         "description": "Login button does nothing on click",
         "status": "open",
         "priority": "high",
-        "assignee_id": None,
+        "assignee_id": user_id,
     }
     r = client.post("/api/v1/issues", json=payload, headers=_auth_header(auth_tokens))
     assert r.status_code == 201, r.text
@@ -65,20 +72,21 @@ def test_create_get_update_delete_issue(
 
 
 def test_list_filters_by_status_priority(client: TestClient, auth_tokens: dict) -> None:
+    user_id = _get_user_id(client, auth_tokens)
     # Create 2 issues with different status/priority
     a = {
         "title": "Issue A",
-        "description": None,
+        "description": "Description A",
         "status": "open",
         "priority": "low",
-        "assignee_id": None,
+        "assignee_id": user_id,
     }
     b = {
         "title": "Issue B",
-        "description": None,
+        "description": "Description B",
         "status": "closed",
         "priority": "critical",
-        "assignee_id": None,
+        "assignee_id": user_id,
     }
 
     r = client.post("/api/v1/issues", json=a, headers=_auth_header(auth_tokens))
@@ -102,12 +110,13 @@ def test_list_filters_by_status_priority(client: TestClient, auth_tokens: dict) 
 
 
 def test_invalid_issue_status_transition_returns_422(client: TestClient, auth_tokens: dict) -> None:
+    user_id = _get_user_id(client, auth_tokens)
     payload = {
         "title": "Workflow test",
-        "description": None,
+        "description": "Workflow test description",
         "status": "open",
         "priority": "medium",
-        "assignee_id": None,
+        "assignee_id": user_id,
     }
     r = client.post("/api/v1/issues", json=payload, headers=_auth_header(auth_tokens))
     assert r.status_code == 201
