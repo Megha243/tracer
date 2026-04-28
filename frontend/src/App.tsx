@@ -1,7 +1,37 @@
 import AppRoutes from "./routes/AppRoutes";
+import SideNav from "./components/SideNav";
+import { AuthProvider } from "./auth/AuthProvider";
+import { useAuthInit } from "./auth/useAuthInit";
+import { useAuth } from "./auth/useAuth";
+
+function Shell() {
+  const { state } = useAuth();
+
+  if (state.status !== "authenticated") {
+    return <AppRoutes />;
+  }
+
+  return (
+    <div className="appShell">
+      <SideNav />
+      <div className="appShell__main">
+        <AppRoutes />
+      </div>
+    </div>
+  );
+}
+
+function Bootstrap() {
+  useAuthInit();
+  return <Shell />;
+}
 
 function App() {
-  return <AppRoutes />;
+  return (
+    <AuthProvider>
+      <Bootstrap />
+    </AuthProvider>
+  );
 }
 
 export default App;

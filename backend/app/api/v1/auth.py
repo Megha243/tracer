@@ -12,6 +12,11 @@ from app.core.deps import get_current_user
 from app.core.rate_limit import limiter
 from app.core.security import clear_auth_cookies, set_auth_cookies
 from app.models.user import User
+from app.schemas.password_reset import (
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
+    VerifyEmailRequest,
+)
 from app.schemas.token import RefreshRequest, TokenPair
 from app.schemas.user import UserCreate, UserRead
 from app.services.auth import AuthService
@@ -51,6 +56,46 @@ async def register(
         raise
     logger.info("register ok ip=%s email=%s user_id=%s", client_ip, user.email, user.id)
     return user
+
+
+@router.post(
+    "/verify-email",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Verify a user's email",
+)
+async def verify_email(
+    body: VerifyEmailRequest,
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    await AuthService(db).verify_email(body.token)
+
+
+@router.post(
+    "/forgot-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Request a password reset email",
+)
+async def forgot_password(
+    request: Request,
+    body: ForgotPasswordRequest,
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    _ = request
+    await AuthService(db).forgot_password(body.email)
+
+
+@router.post(
+    "/reset-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Reset password using emailed token",
+)
+async def reset_password(
+    request: Request,
+    body: ResetPasswordRequest,
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    _ = request
+    await AuthService(db).reset_password(token=body.token, new_password=body.new_password)
 
 
 @router.post("/login", response_model=TokenPair, summary="Exchange credentials for tokens")

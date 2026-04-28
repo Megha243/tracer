@@ -2,6 +2,11 @@
 
 from app.schemas.comment import CommentBase, CommentCreate, CommentRead
 from app.schemas.issue import IssueBase, IssueCreate, IssueRead, IssueUpdate
+from app.schemas.password_reset import (
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
+    VerifyEmailRequest,
+)
 from app.schemas.tag import TagBase, TagCreate, TagRead
 from app.schemas.token import RefreshRequest, TokenPair
 from app.schemas.user import UserBase, UserCreate, UserRead
@@ -14,6 +19,9 @@ __all__ = [
     "IssueCreate",
     "IssueRead",
     "IssueUpdate",
+    "ForgotPasswordRequest",
+    "ResetPasswordRequest",
+    "VerifyEmailRequest",
     "RefreshRequest",
     "TagBase",
     "TagCreate",

@@ -1,0 +1,40 @@
+import type {
+  LoginRequest,
+  RegisterRequest,
+  User,
+} from "../types/api";
+import { api } from "./client";
+
+export async function register(payload: RegisterRequest): Promise<User> {
+  const { data } = await api.post<User>("/auth/register", payload);
+  return data;
+}
+
+export async function me(): Promise<User> {
+  const { data } = await api.get<User>("/auth/me");
+  return data;
+}
+
+export async function login(payload: LoginRequest): Promise<string> {
+  const body = new URLSearchParams();
+  body.set("username", payload.email);
+  body.set("password", payload.password);
+
+  const { data } = await api.post<{ access_token: string }>("/auth/login", body, {
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+  });
+  return data.access_token;
+}
+
+export function logout(): void {
+  // Deprecated: use logoutAndInvalidateSession
+}
+
+export async function logoutAndInvalidateSession(): Promise<void> {
+  try {
+    // Backend supports logout via refresh cookie or body; we use cookie path.
+    await api.post("/auth/logout", null, { withCredentials: true });
+  } catch {
+    // Ignore server errors: we still clear local auth state.
+  }
+}

@@ -7,13 +7,15 @@ rotation, revocation) live here.
 from __future__ import annotations
 
 import hashlib
-from datetime import UTC, datetime
+import secrets
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import HTTPException, status
 from jose import JWTError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -21,11 +23,14 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
+from app.models.email_token import EmailTokenType
 from app.models.user import User
+from app.repositories.email_token import EmailTokenRepository
 from app.repositories.refresh_token import RefreshTokenRepository
 from app.repositories.user import UserRepository
 from app.schemas.token import TokenPair
 from app.schemas.user import UserCreate
+from app.services.emailer import Emailer
 
 
 def _hash_token(token: str) -> str:
@@ -40,6 +45,8 @@ class AuthService:
         self.db = db
         self.users = UserRepository(db)
         self.refresh_tokens = RefreshTokenRepository(db)
+        self.email_tokens = EmailTokenRepository(db)
+        self.emailer = Emailer()
 
     # ---------- Registration ----------
     async def register(self, data: UserCreate) -> User:
@@ -50,11 +57,108 @@ class AuthService:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Username already taken")
 
         # Password is hashed here — the repo never sees plaintext
-        return await self.users.create(
+        user = await self.users.create(
             email=data.email,
             username=data.username,
             hashed_password=hash_password(data.password),
         )
+
+        # Send verification email (best effort). User starts unverified.
+        await self.send_verification_email(user)
+        return user
+
+    async def send_verification_email(self, user: User) -> None:
+        token = secrets.token_urlsafe(48)
+        token_hash = _hash_token(token)
+        expires_at = datetime.now(UTC) + timedelta(hours=24)
+        await self.email_tokens.create(
+            user_id=user.id,
+            token_hash=token_hash,
+            token_type=EmailTokenType.VERIFY_EMAIL.value,
+            expires_at=expires_at,
+        )
+
+        link = f"{settings.FRONTEND_PUBLIC_URL}/verify-email?token={token}"
+        body = (
+            "Welcome to Tracer!\n\n"
+            "Verify your email by opening this link:\n"
+            f"{link}\n\n"
+            "If you didn't create this account, you can ignore this email.\n"
+        )
+        self.emailer.send(
+            to_email=user.email,
+            subject="Verify your Tracer email",
+            text=body,
+        )
+
+    async def verify_email(self, token: str) -> None:
+        token_hash = _hash_token(token)
+        row = await self.email_tokens.get_valid(
+            token_hash=token_hash,
+            token_type=EmailTokenType.VERIFY_EMAIL.value,
+        )
+        if row is None:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired token")
+
+        user = await self.users.get_by_id(row.user_id)
+        if user is None:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid token")
+
+        user.is_verified = True
+        await self.users.update(user=user)
+        await self.email_tokens.mark_used(token_hash=token_hash)
+
+    async def forgot_password(self, email: str) -> None:
+        # Always return 204 to avoid leaking whether the user exists.
+        user = await self.users.get_by_email(email)
+        if user is None:
+            return
+
+        token = secrets.token_urlsafe(48)
+        token_hash = _hash_token(token)
+        expires_at = datetime.now(UTC) + timedelta(hours=1)
+        await self.email_tokens.create(
+            user_id=user.id,
+            token_hash=token_hash,
+            token_type=EmailTokenType.RESET_PASSWORD.value,
+            expires_at=expires_at,
+        )
+
+        link = f"{settings.FRONTEND_PUBLIC_URL}/reset-password?token={token}"
+        body = (
+            "We received a request to reset your Tracer password.\n\n"
+            "Reset your password using this link:\n"
+            f"{link}\n\n"
+            "If you didn't request this, you can ignore this email.\n"
+        )
+        self.emailer.send(
+            to_email=user.email,
+            subject="Reset your Tracer password",
+            text=body,
+        )
+
+    async def reset_password(self, *, token: str, new_password: str) -> None:
+        token_hash = _hash_token(token)
+        row = await self.email_tokens.get_valid(
+            token_hash=token_hash,
+            token_type=EmailTokenType.RESET_PASSWORD.value,
+        )
+        if row is None:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired token")
+
+        user = await self.users.get_by_id(row.user_id)
+        if user is None:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid token")
+        if not user.is_active:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Inactive user")
+        if not user.is_verified:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Email not verified")
+
+        user.hashed_password = hash_password(new_password)
+        await self.users.update(user=user)
+        await self.email_tokens.mark_used(token_hash=token_hash)
+        # Kill all sessions after password change
+        await self.refresh_tokens.revoke_all_for_user(user.id)
 
     # ---------- Credential check ----------
     async def authenticate(self, email: str, password: str) -> User:
@@ -65,6 +169,8 @@ class AuthService:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
         if not user.is_active:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Inactive user")
+        if not user.is_verified:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Email not verified")
         return user
 
     # ---------- Login ----------

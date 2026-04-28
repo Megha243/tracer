@@ -40,6 +40,5 @@ limiter = Limiter(
     storage_uri=_storage_uri(),
     # When disabled the decorators become no-ops — handy in pytest
     enabled=settings.RATE_LIMIT_ENABLED,
-    # Always read the live settings value so tests that flip the flag work
     default_limits=[],
 )

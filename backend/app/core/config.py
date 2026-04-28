@@ -55,6 +55,18 @@ class Settings(BaseSettings):
     # Logging — stdlib logging level name (DEBUG, INFO, WARNING, ERROR)
     LOG_LEVEL: str = "INFO"
 
+    # ------- Email (SMTP) -------
+    SMTP_HOST: str | None = None
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str | None = None
+    SMTP_PASSWORD: str | None = None
+    SMTP_FROM_EMAIL: str | None = None
+    SMTP_USE_TLS: bool = True
+
+    # Public base URL used to construct clickable links in emails.
+    # Example: https://tracer.example.com
+    FRONTEND_PUBLIC_URL: str = "http://localhost:5173"
+
     @field_validator("BACKEND_CORS_ORIGINS", mode="before")
     @classmethod
     def _split_cors(cls, v):

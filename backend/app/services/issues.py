@@ -60,7 +60,6 @@ class IssueService:
                 current=IssueStatus(issue.status),
                 target=data.status,
             )
-
         if data.title is not None:
             issue.title = data.title
         if data.description is not None:

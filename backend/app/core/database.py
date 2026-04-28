@@ -10,11 +10,31 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.core.config import settings
 
+
+def _normalize_database_url(url: str) -> str:
+    """Normalize DB URLs so deploy envs can use default Postgres strings.
+
+    Render/managed providers often supply 'postgres://' or 'postgresql://' URLs.
+    Since this app uses SQLAlchemy asyncio, we need an async driver.
+    """
+
+    if url.startswith("postgres://"):
+        # Official scheme name is postgresql
+        url = "postgresql://" + url[len("postgres://") :]
+
+    if url.startswith("postgresql://"):
+        return "postgresql+asyncpg://" + url[len("postgresql://") :]
+
+    return url
+
+
 # Postgres benefits from a real pool; SQLite doesn't need one.
 # pool_pre_ping avoids "server closed the connection unexpectedly" after
 # idle periods (common with managed PG like Supabase).
+database_url = _normalize_database_url(settings.DATABASE_URL)
+
 _engine_kwargs: dict = {"echo": False, "future": True}
-if settings.DATABASE_URL.startswith("postgresql"):
+if database_url.startswith("postgresql"):
     _engine_kwargs.update(
         pool_pre_ping=True,
         pool_size=5,
@@ -23,7 +43,7 @@ if settings.DATABASE_URL.startswith("postgresql"):
     )
 
 # One engine (+ connection pool) per process
-engine = create_async_engine(settings.DATABASE_URL, **_engine_kwargs)
+engine = create_async_engine(database_url, **_engine_kwargs)
 
 # expire_on_commit=False keeps ORM objects usable after commit (required for
 # returning them from routes). autoflush=False makes flushes explicit.
