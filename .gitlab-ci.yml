@@ -125,6 +125,9 @@ frontend-deploy-preview:
   image: node:20
   rules:
     - if: $CI_COMMIT_BRANCH != "main" && $CI_COMMIT_BRANCH != "dev"
+      changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
   needs: [frontend-build]
   script:
     - npm install -g netlify-cli
@@ -149,6 +152,9 @@ frontend-deploy-prod:
   image: node:20
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
   needs: [frontend-build]
   script:
     - npm install -g netlify-cli
