@@ -33,6 +33,9 @@ const Login = () => {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [unverified, setUnverified] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState(false);
   const redirectTo =
     typeof location.state === "object" &&
     location.state !== null &&
@@ -66,9 +69,29 @@ const Login = () => {
       await refresh();
       navigate(redirectTo, { replace: true });
     } catch (error) {
-      setFormError(extractErrorMessage(error, "Invalid email or password."));
+      const msg = extractErrorMessage(error, "Invalid email or password.");
+      if (msg.toLowerCase().includes("not verified")) {
+        setUnverified(true);
+        setFormError("Your email is not verified yet. Check your inbox or resend the verification link.");
+      } else {
+        setUnverified(false);
+        setFormError(msg);
+      }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const onResend = async () => {
+    if (!email.trim()) return;
+    setResending(true);
+    try {
+      await authApi.resendVerification(email.trim());
+      setResent(true);
+    } catch {
+      // Backend always returns 204
+    } finally {
+      setResending(false);
     }
   };
 
@@ -83,13 +106,32 @@ const Login = () => {
 
         {justRegistered && (
           <div className="auth-alert auth-alert--success" role="status">
-            Account created. Sign in with your new credentials.
+            Account created. Please check your email to verify your account, then sign in.
           </div>
         )}
 
         {formError && (
           <div className="auth-alert" role="alert">
             {formError}
+            {unverified && (
+              <div style={{ marginTop: 8 }}>
+                {resent ? (
+                  <span style={{ fontSize: "13px", color: "#16a34a" }}>
+                    Verification email resent. Check your inbox.
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="auth-link"
+                    onClick={onResend}
+                    disabled={resending}
+                    style={{ fontSize: "13px", background: "none", border: "none", cursor: "pointer", padding: 0, textDecoration: "underline" }}
+                  >
+                    {resending ? "Sending..." : "Resend verification email"}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -121,9 +163,14 @@ const Login = () => {
           </div>
 
           <div className="auth-field">
-            <label className="auth-label" htmlFor="login-password">
-              Password
-            </label>
+            <div className="auth-row">
+              <label className="auth-label" htmlFor="login-password">
+                Password
+              </label>
+              <Link to="/forgot-password" className="auth-link" style={{ fontSize: "13px" }}>
+                Forgot password?
+              </Link>
+            </div>
             <div className="auth-input-wrapper">
               <input
                 id="login-password"
