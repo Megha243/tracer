@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
@@ -15,6 +16,11 @@ if TYPE_CHECKING:
     from app.models.comment import Comment
     from app.models.issue import Issue
     from app.models.refresh_token import RefreshToken
+
+
+class UserRole(StrEnum):
+    OWNER = "owner"
+    DEV = "dev"
 
 
 class User(Base, TimestampMixin):
@@ -32,6 +38,10 @@ class User(Base, TimestampMixin):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     # Reserved for future email verification flow
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Role-based access: "owner" can manage all issues; "dev" can only manage their own
+    role: Mapped[str] = mapped_column(
+        String(20), default=UserRole.DEV.value, nullable=False
+    )
 
     # cascade delete-orphan wipes sessions when the user is removed
     refresh_tokens: Mapped[list[RefreshToken]] = relationship(
