@@ -29,11 +29,13 @@ class Project(Base, TimestampMixin):
     )
 
     # Relationships
-    creator: Mapped["User"] = relationship("User", foreign_keys=[created_by], lazy="joined")
-    members: Mapped[list["ProjectMember"]] = relationship(
+    creator: Mapped[User] = relationship("User", foreign_keys=[created_by], lazy="joined")
+    members: Mapped[list[ProjectMember]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
     )
-    issues: Mapped[list["Issue"]] = relationship(back_populates="project", cascade="all, delete-orphan")
+    issues: Mapped[list[Issue]] = relationship(
+        back_populates="project", cascade="all, delete-orphan",
+    )
 
 
 class ProjectMember(Base):
@@ -56,5 +58,5 @@ class ProjectMember(Base):
     )
 
     # Relationships
-    project: Mapped["Project"] = relationship(back_populates="members")
-    user: Mapped["User"] = relationship(lazy="joined")
+    project: Mapped[Project] = relationship(back_populates="members")
+    user: Mapped[User] = relationship(lazy="joined")
