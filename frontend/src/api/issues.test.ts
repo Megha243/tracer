@@ -60,8 +60,8 @@ describe("issuesApi", () => {
       }),
     );
 
-    await issuesApi.createIssue({ title: "Test", priority: "high" });
-    expect(receivedBody).toEqual({ title: "Test", priority: "high" });
+    await issuesApi.createIssue({ title: "Test", description: "desc", priority: "high", assignee_id: "00000000-0000-0000-0000-000000000001" });
+    expect(receivedBody).toEqual({ title: "Test", description: "desc", priority: "high", assignee_id: "00000000-0000-0000-0000-000000000001" });
   });
 
   it("updateIssue PATCHes the given id", async () => {

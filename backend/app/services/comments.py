@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,12 +32,19 @@ class CommentService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comment not found")
         return comment
 
-    def _assert_author(self, comment: Comment, current_user: User) -> None:
-        """Only the comment author may mutate it."""
-        if comment.author_id != current_user.id:
+    def _assert_can_modify(
+        self,
+        comment: Comment,
+        current_user: User,
+        project_owner_id: UUID | None = None,
+    ) -> None:
+        """Only the comment author or the project owner may mutate a comment."""
+        is_author = comment.author_id == current_user.id
+        is_project_owner = project_owner_id is not None and project_owner_id == current_user.id
+        if not is_author and not is_project_owner:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="You do not have permission to modify this comment",
+                detail="Only the comment author or project owner can modify this comment",
             )
 
     # ── public interface ─────────────────────────────────────────────────────
@@ -71,14 +80,25 @@ class CommentService:
         return await self.comments.create(comment=comment)
 
     async def update(
-        self, *, comment_id: int, data: CommentUpdate, current_user: User
+        self,
+        *,
+        comment_id: int,
+        data: CommentUpdate,
+        current_user: User,
+        project_owner_id: UUID | None = None,
     ) -> Comment:
         comment = await self._get_comment_or_404(comment_id)
-        self._assert_author(comment, current_user)
+        self._assert_can_modify(comment, current_user, project_owner_id)
         return await self.comments.update(comment=comment, body=data.body)
 
-    async def delete(self, *, comment_id: int, current_user: User) -> None:
+    async def delete(
+        self,
+        *,
+        comment_id: int,
+        current_user: User,
+        project_owner_id: UUID | None = None,
+    ) -> None:
         comment = await self._get_comment_or_404(comment_id)
-        self._assert_author(comment, current_user)
+        self._assert_can_modify(comment, current_user, project_owner_id)
         # Cascade delete handles all child replies via DB constraint
         await self.comments.delete(comment=comment)

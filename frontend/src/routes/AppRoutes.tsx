@@ -4,11 +4,13 @@ import { RequireAuth } from "../auth/RequireAuth";
 import Dashboard from "../pages/Dashboard";
 import Login from "../pages/Login";
 import Register from "../pages/Register";
+import ForgotPassword from "../pages/ForgotPassword";
+import ResetPassword from "../pages/ResetPassword";
+import VerifyEmail from "../pages/VerifyEmail";
 import Profile from "../pages/Profile";
-import IssueList from "../pages/IssueList";
-import IssueDetail from "../pages/IssueDetail";
-import CreateIssue from "../pages/CreateIssue";
-import EditIssue from "../pages/EditIssue";
+import Projects from "../pages/Projects";
+import CreateProject from "../pages/CreateProject";
+import ProjectDetail from "../pages/ProjectDetail";
 import NotFound from "../pages/NotFound";
 
 const AppRoutes = () => {
@@ -16,14 +18,16 @@ const AppRoutes = () => {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
 
       <Route element={<RequireAuth />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/profile" element={<Profile />} />
-        <Route path="/issues" element={<IssueList />} />
-        <Route path="/issues/create" element={<CreateIssue />} />
-        <Route path="/issues/:id" element={<IssueDetail />} />
-        <Route path="/issues/:id/edit" element={<EditIssue />} />
+        <Route path="/projects" element={<Projects />} />
+        <Route path="/projects/new" element={<CreateProject />} />
+        <Route path="/projects/:id" element={<ProjectDetail />} />
       </Route>
 
       <Route path="*" element={<NotFound />} />
