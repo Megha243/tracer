@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -20,7 +21,7 @@ class CommentRead(BaseModel):
     id: int
     body: str
     issue_id: int
-    author_id: int | None
+    author_id: UUID | None
     parent_id: int | None = None
     author_name: str | None = None
     created_at: datetime.datetime
