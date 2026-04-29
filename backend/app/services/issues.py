@@ -57,11 +57,15 @@ class IssueService:
 
     async def update(self, *, issue_id: int, data: IssueUpdate, current_user: User) -> Issue:
         issue = await self.get(issue_id=issue_id)
-        # Owners can update any issue; devs can only update their own
-        if UserRole(current_user.role) != UserRole.OWNER and issue.created_by != current_user.id:
+        # Owners can update any issue; assignee and creator can also update
+        if (
+            UserRole(current_user.role) != UserRole.OWNER
+            and issue.created_by != current_user.id
+            and issue.assignee_id != current_user.id
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only the issue creator or an owner can update this issue",
+                detail="Only the issue creator, assignee, or an owner can update this issue",
             )
 
         if data.status is not None:

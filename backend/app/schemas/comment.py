@@ -12,6 +12,10 @@ class CommentCreate(CommentBase):
     pass
 
 
+class CommentUpdate(BaseModel):
+    body: str = Field(min_length=1)
+
+
 class CommentRead(CommentBase):
     model_config = ConfigDict(from_attributes=True)
 
