@@ -52,7 +52,6 @@ async def update_comment(
     svc: CommentService = Depends(_svc),
     current_user: User = Depends(get_current_user),
 ):
-    # Resolve project owner from the issue -> project relationship
     issue = await IssueRepository(db).get_by_id(issue_id)
     project_owner_id = issue.project.created_by if issue and issue.project else None
 

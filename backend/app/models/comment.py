@@ -19,9 +19,11 @@ class Comment(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     body: Mapped[str] = mapped_column(Text, nullable=False)
-    issue_id: Mapped[int] = mapped_column(ForeignKey("issues.id", ondelete="CASCADE"))
+    issue_id: Mapped[int] = mapped_column(
+        ForeignKey("issues.id", ondelete="CASCADE"), index=True
+    )
     author_id: Mapped[UUID | None] = mapped_column(
-        GUID, ForeignKey("users.id", ondelete="SET NULL"),
+        GUID, ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
 
     # Nested comments — self-referential FK
@@ -30,6 +32,7 @@ class Comment(Base):
         ForeignKey("comments.id", ondelete="CASCADE"),
         nullable=True,
         default=None,
+        index=True,
     )
 
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
