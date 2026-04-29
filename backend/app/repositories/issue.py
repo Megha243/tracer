@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import asc, desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
@@ -33,6 +33,8 @@ class IssueRepository:
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
+    _SORTABLE_COLUMNS = {"title", "priority", "status", "created_at", "updated_at"}
+
     async def list(
         self,
         *,
@@ -41,6 +43,8 @@ class IssueRepository:
         assignee_id: UUID | None = None,
         project_id: int | None = None,
         q: str | None = None,
+        sort_by: str = "created_at",
+        sort_order: str = "desc",
         offset: int = 0,
         limit: int = 50,
     ) -> list[Issue]:
@@ -63,7 +67,10 @@ class IssueRepository:
             like = f"%{q}%"
             stmt = stmt.where(Issue.title.ilike(like))
 
-        stmt = stmt.order_by(Issue.id.desc()).offset(offset).limit(limit)
+        col_name = sort_by if sort_by in self._SORTABLE_COLUMNS else "created_at"
+        column = getattr(Issue, col_name)
+        direction = asc if sort_order == "asc" else desc
+        stmt = stmt.order_by(direction(column)).offset(offset).limit(limit)
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
 
