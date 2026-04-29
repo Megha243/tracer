@@ -1,0 +1,88 @@
+"""Repository for Project and ProjectMember."""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.models.issue import Issue
+from app.models.project import Project, ProjectMember
+
+
+class ProjectRepository:
+    def __init__(self, db: AsyncSession):
+        self.db = db
+
+    async def create(self, *, project: Project) -> Project:
+        self.db.add(project)
+        await self.db.commit()
+        await self.db.refresh(project, attribute_names=["members"])
+        return project
+
+    async def get_by_id(self, project_id: int) -> Project | None:
+        stmt = (
+            select(Project)
+            .where(Project.id == project_id)
+            .options(selectinload(Project.members))
+        )
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def list_for_user(self, *, user_id: UUID) -> list[Project]:
+        """Return projects where the user is creator or member."""
+        stmt = (
+            select(Project)
+            .outerjoin(ProjectMember, ProjectMember.project_id == Project.id)
+            .where(
+                (Project.created_by == str(user_id))
+                | (ProjectMember.user_id == str(user_id))
+            )
+            .options(selectinload(Project.members))
+            .distinct()
+            .order_by(Project.id.desc())
+        )
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+
+    async def update(self, *, project: Project) -> Project:
+        await self.db.commit()
+        await self.db.refresh(project, attribute_names=["members"])
+        return project
+
+    async def delete(self, *, project: Project) -> None:
+        await self.db.delete(project)
+        await self.db.commit()
+
+    async def add_member(self, *, project_id: int, user_id: UUID) -> ProjectMember:
+        member = ProjectMember(project_id=project_id, user_id=user_id)
+        self.db.add(member)
+        await self.db.commit()
+        await self.db.refresh(member)
+        return member
+
+    async def remove_member(self, *, project_id: int, user_id: UUID) -> None:
+        stmt = select(ProjectMember).where(
+            ProjectMember.project_id == project_id,
+            ProjectMember.user_id == str(user_id),
+        )
+        result = await self.db.execute(stmt)
+        member = result.scalar_one_or_none()
+        if member:
+            await self.db.delete(member)
+            await self.db.commit()
+
+    async def is_member(self, *, project_id: int, user_id: UUID) -> bool:
+        stmt = select(ProjectMember).where(
+            ProjectMember.project_id == project_id,
+            ProjectMember.user_id == str(user_id),
+        )
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none() is not None
+
+    async def get_issue_count(self, project_id: int) -> int:
+        stmt = select(func.count()).select_from(Issue).where(Issue.project_id == project_id)
+        result = await self.db.execute(stmt)
+        return result.scalar() or 0
