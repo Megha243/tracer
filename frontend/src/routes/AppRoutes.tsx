@@ -4,9 +4,6 @@ import { RequireAuth } from "../auth/RequireAuth";
 import Dashboard from "../pages/Dashboard";
 import Login from "../pages/Login";
 import Register from "../pages/Register";
-import ForgotPassword from "../pages/ForgotPassword";
-import ResetPassword from "../pages/ResetPassword";
-import VerifyEmail from "../pages/VerifyEmail";
 import Profile from "../pages/Profile";
 import IssueList from "../pages/IssueList";
 import IssueDetail from "../pages/IssueDetail";
@@ -19,9 +16,6 @@ const AppRoutes = () => {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="/verify-email" element={<VerifyEmail />} />
 
       <Route element={<RequireAuth />}>
         <Route path="/" element={<Dashboard />} />

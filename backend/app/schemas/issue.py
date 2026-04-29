@@ -1,7 +1,9 @@
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy import inspect as sa_inspect
 
 from app.models.issue import IssuePriority, IssueStatus
 from app.schemas.comment import CommentRead
@@ -41,3 +43,23 @@ class IssueRead(IssueBase):
     updated_at: datetime
     tags: list[TagRead] = Field(default_factory=list)
     comments: list[CommentRead] = Field(default_factory=list)
+    creator_name: str | None = None
+    assignee_name: str | None = None
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _resolve_user_names(cls, data: Any, handler: Any) -> "IssueRead":
+        creator_name = None
+        assignee_name = None
+        # Check the ORM instance dict directly to avoid triggering lazy loads
+        if hasattr(data, "__class__") and hasattr(data.__class__, "__mapper__"):
+            state = sa_inspect(data)
+            obj_dict = state.dict
+            if "creator" in obj_dict and obj_dict["creator"] is not None:
+                creator_name = obj_dict["creator"].username
+            if "assignee" in obj_dict and obj_dict["assignee"] is not None:
+                assignee_name = obj_dict["assignee"].username
+        instance = handler(data)
+        instance.creator_name = creator_name
+        instance.assignee_name = assignee_name
+        return instance
