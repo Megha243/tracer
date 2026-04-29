@@ -67,7 +67,6 @@ async def replace_issue(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> IssueRead:
-    _ = current_user
     # Treat PUT as full update; IssueUpdate expects optionals, so convert
     update = IssueUpdate(
         title=data.title,
@@ -76,7 +75,7 @@ async def replace_issue(
         priority=data.priority,
         assignee_id=data.assignee_id,
     )
-    return await IssueService(db).update(issue_id=issue_id, data=update)
+    return await IssueService(db).update(issue_id=issue_id, data=update, current_user=current_user)
 
 
 @router.patch("/{issue_id}", response_model=IssueRead, summary="Update an issue")
@@ -86,8 +85,7 @@ async def update_issue(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> IssueRead:
-    _ = current_user
-    return await IssueService(db).update(issue_id=issue_id, data=data)
+    return await IssueService(db).update(issue_id=issue_id, data=data, current_user=current_user)
 
 
 @router.delete("/{issue_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete an issue")
@@ -96,5 +94,4 @@ async def delete_issue(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> None:
-    _ = current_user
-    await IssueService(db).delete(issue_id=issue_id)
+    await IssueService(db).delete(issue_id=issue_id, current_user=current_user)
