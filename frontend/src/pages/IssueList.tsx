@@ -312,7 +312,11 @@ const IssueList = () => {
                 </div>
                 <div>
                   <dt>Owner</dt>
-                  <dd>{issue.created_by}</dd>
+                  <dd>{issue.creator_name ?? issue.created_by}</dd>
+                </div>
+                <div>
+                  <dt>Assignee</dt>
+                  <dd>{issue.assignee_name ?? "Unassigned"}</dd>
                 </div>
               </dl>
 

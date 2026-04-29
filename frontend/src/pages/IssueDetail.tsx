@@ -72,7 +72,8 @@ const IssueDetail = () => {
     return [
       { label: "Created", value: formatDateTime(issue.created_at) },
       { label: "Last updated", value: formatDateTime(issue.updated_at) },
-      { label: "Reporter", value: issue.created_by },
+      { label: "Reporter", value: issue.creator_name ?? issue.created_by },
+      { label: "Assignee", value: issue.assignee_name ?? "Unassigned" },
       { label: "Comments", value: String(comments.length) },
     ];
   }, [comments.length, issue]);

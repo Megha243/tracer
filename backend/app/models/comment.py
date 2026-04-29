@@ -1,11 +1,12 @@
-from datetime import datetime
-from typing import TYPE_CHECKING
-from uuid import UUID
+from __future__ import annotations
 
-from sqlalchemy import DateTime, ForeignKey, Text, func
+import datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy import ForeignKey, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import GUID, Base
+from app.models.base import Base
 
 if TYPE_CHECKING:
     from app.models.issue import Issue
@@ -17,21 +18,33 @@ class Comment(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     body: Mapped[str] = mapped_column(Text, nullable=False)
-    issue_id: Mapped[int] = mapped_column(
-        ForeignKey("issues.id", ondelete="CASCADE"), nullable=False
-    )
-    author_id: Mapped[UUID | None] = mapped_column(
-        GUID, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now(),
-        nullable=False,
+    issue_id: Mapped[int] = mapped_column(ForeignKey("issues.id", ondelete="CASCADE"))
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+    # Nested comments — self-referential FK
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("comments.id", ondelete="CASCADE"),
+        nullable=True,
+        default=None,
     )
 
-    issue: Mapped["Issue"] = relationship(back_populates="comments")
-    author: Mapped["User | None"] = relationship(back_populates="comments", lazy="joined")
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime.datetime] = mapped_column(
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    # Relationships
+    author: Mapped[User] = relationship("User", back_populates="comments")
+    issue: Mapped[Issue] = relationship("Issue", back_populates="comments")
+    replies: Mapped[list[Comment]] = relationship(
+        "Comment",
+        back_populates="parent",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+    parent: Mapped[Comment | None] = relationship(
+        "Comment",
+        back_populates="replies",
+        remote_side="Comment.id",
+    )

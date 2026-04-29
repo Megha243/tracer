@@ -32,7 +32,9 @@ export interface Issue {
   status: IssueStatus;
   priority: IssuePriority;
   assignee_id: string | null;
+  assignee_name: string | null;
   created_by: string;
+  creator_name: string | null;
   created_at: string;
   updated_at: string;
   tags: Tag[];
