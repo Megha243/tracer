@@ -23,8 +23,11 @@ async def list_issues(
     assignee: UUID | None = Query(default=None),
     project_id: int | None = Query(default=None),
     q: str | None = Query(default=None, description="Search by title"),
-    sort_by: str = Query(default="created_at", description="Sort field: title, priority, status, created_at, updated_at"),
-    sort_order: str = Query(default="desc", description="Sort direction: asc or desc"),
+    sort_by: str = Query(
+        default="created_at",
+        description="Sort field: title, priority, status, created_at, updated_at",
+    ),
+    sort_order: str = Query(default="desc", description="asc or desc"),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
 ) -> list[IssueRead]:
