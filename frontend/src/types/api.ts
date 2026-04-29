@@ -1,5 +1,6 @@
 export type IssueStatus = "open" | "in_progress" | "closed";
 export type IssuePriority = "low" | "medium" | "high" | "critical";
+export type UserRole = "owner" | "dev";
 
 export interface User {
   id: string;
@@ -7,6 +8,7 @@ export interface User {
   username: string;
   is_active: boolean;
   is_verified: boolean;
+  role: UserRole;
   created_at: string;
 }
 

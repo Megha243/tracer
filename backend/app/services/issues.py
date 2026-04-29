@@ -6,7 +6,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.issue import ALLOWED_STATUS_TRANSITIONS, Issue, IssueStatus
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.repositories.issue import IssueRepository
 from app.schemas.issue import IssueCreate, IssueUpdate
 
@@ -54,10 +54,11 @@ class IssueService:
 
     async def update(self, *, issue_id: int, data: IssueUpdate, current_user: User) -> Issue:
         issue = await self.get(issue_id=issue_id)
-        if issue.created_by != current_user.id:
+        # Owners can update any issue; devs can only update their own
+        if UserRole(current_user.role) != UserRole.OWNER and issue.created_by != current_user.id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only the issue creator can update this issue",
+                detail="Only the issue creator or an owner can update this issue",
             )
 
         if data.status is not None:
@@ -96,9 +97,10 @@ class IssueService:
 
     async def delete(self, *, issue_id: int, current_user: User) -> None:
         issue = await self.get(issue_id=issue_id)
-        if issue.created_by != current_user.id:
+        # Owners can delete any issue; devs can only delete their own
+        if UserRole(current_user.role) != UserRole.OWNER and issue.created_by != current_user.id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only the issue creator can delete this issue",
+                detail="Only the issue creator or an owner can delete this issue",
             )
         await self.repo.delete(issue=issue)
