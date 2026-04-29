@@ -39,6 +39,7 @@ class IssueRepository:
         status: str | None = None,
         priority: str | None = None,
         assignee_id: UUID | None = None,
+        project_id: int | None = None,
         q: str | None = None,
         offset: int = 0,
         limit: int = 50,
@@ -56,6 +57,8 @@ class IssueRepository:
             stmt = stmt.where(Issue.priority == priority)
         if assignee_id:
             stmt = stmt.where(Issue.assignee_id == assignee_id)
+        if project_id is not None:
+            stmt = stmt.where(Issue.project_id == project_id)
         if q:
             like = f"%{q}%"
             stmt = stmt.where(Issue.title.ilike(like))

@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import decode_token
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.repositories.user import UserRepository
 
 # auto_error=False so a missing header doesn't immediately 401 —
@@ -53,3 +53,17 @@ async def get_current_user(
     if user is None or not user.is_active:
         raise credentials_exc
     return user
+
+
+def require_role(*roles: UserRole):
+    """Return a dependency that ensures the current user has one of the given roles."""
+
+    async def _check(current_user: User = Depends(get_current_user)) -> User:
+        if UserRole(current_user.role) not in roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to perform this action",
+            )
+        return current_user
+
+    return _check

@@ -21,6 +21,7 @@ const TEST_USER: User = {
   username: "tester",
   is_active: true,
   is_verified: true,
+  role: "dev",
   created_at: "2026-04-24T00:00:00Z",
 };
 

@@ -3,13 +3,14 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import GUID, Base
 
 if TYPE_CHECKING:
     from app.models.comment import Comment
+    from app.models.project import Project
     from app.models.tag import Tag
     from app.models.user import User
 
@@ -50,6 +51,9 @@ class Issue(Base):
     created_by: Mapped[UUID] = mapped_column(
         GUID, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
+    project_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -64,6 +68,7 @@ class Issue(Base):
     comments: Mapped[list["Comment"]] = relationship(
         back_populates="issue", cascade="all, delete-orphan"
     )
+    project: Mapped["Project | None"] = relationship(back_populates="issues")
     # Two separate FKs to users, so disambiguate with foreign_keys=
     assignee: Mapped["User | None"] = relationship(
         "User",

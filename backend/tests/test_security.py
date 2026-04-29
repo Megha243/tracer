@@ -71,8 +71,13 @@ class TestAccessToken:
 
     def test_tampered_token_rejected(self):
         token, _, _ = create_access_token("user-123")
-        # Flip the last char of the signature
-        tampered = token[:-1] + ("A" if token[-1] != "A" else "B")
+        # Corrupt the signature portion to guarantee decode failure
+        parts = token.rsplit(".", 1)
+        sig = parts[1]
+        corrupted_sig = "".join(
+            ("A" if c != "A" else "B") for c in sig
+        )
+        tampered = parts[0] + "." + corrupted_sig
         with pytest.raises(JWTError):
             decode_token(tampered, token_type="access")
 
