@@ -11,9 +11,10 @@ import {
   deleteProject as deleteProjectApi,
   addProjectMember,
   removeProjectMember,
-  getCurrentUserId,
 } from "../api/projects";
-import type { Project, ProjectIssue } from "../types/project";
+import type { Project } from "../types/project";
+import type { Issue, IssueCreateRequest, IssueUpdateRequest } from "../types/api";
+import { useAuth } from "../auth/useAuth";
 import ProjectBoard from "../components/projects/ProjectBoard";
 import ProjectList from "../components/projects/ProjectList";
 import ProjectDetails from "../components/projects/ProjectDetails";
@@ -34,27 +35,32 @@ const TABS: { key: Tab; label: string }[] = [
 
 const ProjectDetail = () => {
   const { id } = useParams<{ id: string }>();
+  const parsed = id ? Number(id) : NaN;
+  const projectId = Number.isFinite(parsed) ? parsed : null;
+  const { state: authState } = useAuth();
+  const currentUserId = authState.user?.id ?? "";
+
   const [project, setProject] = useState<Project | null>(null);
-  const [issues, setIssues] = useState<ProjectIssue[]>([]);
+  const [issues, setIssues] = useState<Issue[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("board");
 
   // Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [editingIssue, setEditingIssue] = useState<ProjectIssue | null>(null);
+  const [editingIssue, setEditingIssue] = useState<Issue | null>(null);
 
   // Detail view state (clicking a card shows read-only detail)
-  const [viewingIssue, setViewingIssue] = useState<ProjectIssue | null>(null);
+  const [viewingIssue, setViewingIssue] = useState<Issue | null>(null);
 
   const loadData = useCallback(async () => {
-    if (!id) return;
+    if (projectId == null) return;
     setLoading(true);
     setError(null);
     try {
       const [proj, iss] = await Promise.all([
-        getProject(id),
-        listProjectIssues(id),
+        getProject(projectId),
+        listProjectIssues(projectId),
       ]);
       setProject(proj);
       setIssues(iss);
@@ -63,58 +69,45 @@ const ProjectDetail = () => {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [projectId]);
 
   useEffect(() => { void loadData(); }, [loadData]);
 
   // Issue actions
-  const handleCreateIssue = async (data: {
-    title: string;
-    description?: string;
-    status?: string;
-    priority?: string;
-    assignee_id?: string;
-  }) => {
-    if (!id) return;
-    await createProjectIssue(id, data);
+  const handleCreateIssue = async (data: IssueCreateRequest) => {
+    if (projectId == null) return;
+    await createProjectIssue(projectId, data);
     await loadData();
     setDrawerOpen(false);
   };
 
   const handleUpdateIssue = async (
     issueId: number,
-    data: {
-      title?: string;
-      description?: string;
-      status?: string;
-      priority?: string;
-      assignee_id?: string;
-    },
+    data: IssueUpdateRequest,
   ) => {
-    if (!id) return;
-    await updateProjectIssue(id, issueId, data);
+    if (projectId == null) return;
+    await updateProjectIssue(projectId, issueId, data);
     await loadData();
     setDrawerOpen(false);
     setEditingIssue(null);
   };
 
   const handleDeleteIssue = async (issueId: number) => {
-    if (!id) return;
-    await deleteProjectIssue(id, issueId);
+    if (projectId == null) return;
+    await deleteProjectIssue(projectId, issueId);
     await loadData();
     setViewingIssue(null);
   };
 
-  const handleStatusChange = async (issueId: number, newStatus: ProjectIssue["status"]) => {
-    if (!id) return;
-    // Optimistic update: move card immediately in local state
+  const handleStatusChange = async (issueId: number, newStatus: Issue["status"]) => {
+    if (projectId == null) return;
+    // Optimistic update
     setIssues((prev) =>
       prev.map((i) => (i.id === issueId ? { ...i, status: newStatus } : i)),
     );
     try {
-      await updateProjectIssue(id, issueId, { status: newStatus });
+      await updateProjectIssue(projectId, issueId, { status: newStatus });
     } catch {
-      // Revert on failure
       await loadData();
     }
   };
@@ -125,43 +118,45 @@ const ProjectDetail = () => {
     setDrawerOpen(true);
   };
 
-  const openEditDrawer = (issue: ProjectIssue) => {
+  const openEditDrawer = (issue: Issue) => {
     setViewingIssue(null);
     setEditingIssue(issue);
     setDrawerOpen(true);
   };
 
-  const openDetailView = (issue: ProjectIssue) => {
+  const openDetailView = (issue: Issue) => {
     setDrawerOpen(false);
     setEditingIssue(null);
     setViewingIssue(issue);
   };
 
   // Project actions
-  const handleUpdateProject = async (data: { name?: string; description?: string | null }) => {
-    if (!id) return;
-    await updateProject(id, data);
+  const handleUpdateProject = async (data: { title?: string; description?: string | null }) => {
+    if (projectId == null) return;
+    await updateProject(projectId, data);
     await loadData();
   };
 
   const handleDeleteProject = async () => {
-    if (!id) return;
-    await deleteProjectApi(id);
+    if (projectId == null) return;
+    await deleteProjectApi(projectId);
     window.location.href = "/projects";
   };
 
   // Member actions
   const handleAddMember = async (email: string) => {
-    if (!id) return;
-    await addProjectMember(id, email);
+    if (projectId == null) return;
+    await addProjectMember(projectId, email);
     await loadData();
   };
 
   const handleRemoveMember = async (memberId: string) => {
-    if (!id) return;
-    await removeProjectMember(id, memberId);
+    if (projectId == null) return;
+    await removeProjectMember(projectId, memberId);
     await loadData();
   };
+
+  const isOwner = project != null && project.created_by === currentUserId;
 
   if (loading) {
     return (
@@ -195,8 +190,8 @@ const ProjectDetail = () => {
     <main className="proj-page">
       <section className="proj-hero proj-panel">
         <div className="proj-hero-copy">
-          <p className="proj-kicker">Project / {project.key}</p>
-          <h1 className="proj-title">{project.name}</h1>
+          <p className="proj-kicker">Project #{project.id}</p>
+          <h1 className="proj-title">{project.title}</h1>
           {project.description && (
             <p className="proj-subtitle">{project.description}</p>
           )}
@@ -226,7 +221,7 @@ const ProjectDetail = () => {
 
       <section className="proj-panel">
         <div className="proj-tabs" role="tablist">
-          {TABS.map((t) => (
+          {TABS.filter((t) => t.key !== "settings" || isOwner).map((t) => (
             <button
               key={t.key}
               type="button"
@@ -337,12 +332,12 @@ const ProjectDetail = () => {
           {tab === "members" && (
             <ProjectMembers
               members={project.members}
-              isOwner={project.created_by === getCurrentUserId()}
+              isOwner={isOwner}
               onAddMember={handleAddMember}
               onRemoveMember={handleRemoveMember}
             />
           )}
-          {tab === "settings" && (
+          {tab === "settings" && isOwner && (
             <ProjectSettings
               project={project}
               onUpdateProject={handleUpdateProject}
@@ -358,12 +353,19 @@ const ProjectDetail = () => {
         <IssueDrawer
           issue={editingIssue}
           members={project.members}
+          projectOwnerId={project.created_by}
           onClose={() => { setDrawerOpen(false); setEditingIssue(null); }}
           onSubmit={async (data) => {
             if (editingIssue) {
               await handleUpdateIssue(editingIssue.id, data);
             } else {
-              await handleCreateIssue({ ...data, title: data.title ?? "" });
+              await handleCreateIssue({
+                title: data.title ?? "",
+                description: data.description ?? "",
+                assignee_id: data.assignee_id ?? "",
+                status: data.status,
+                priority: data.priority,
+              });
             }
           }}
         />

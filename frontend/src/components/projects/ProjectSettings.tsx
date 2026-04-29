@@ -3,28 +3,28 @@ import type { Project } from "../../types/project";
 
 type Props = {
   project: Project;
-  onUpdateProject: (data: { name?: string; description?: string | null }) => Promise<void>;
+  onUpdateProject: (data: { title?: string; description?: string | null }) => Promise<void>;
   onDeleteProject: () => Promise<void>;
 };
 
 const ProjectSettings = ({ project, onUpdateProject, onDeleteProject }: Props) => {
-  const [name, setName] = useState(project.name);
+  const [title, setTitle] = useState(project.title);
   const [description, setDescription] = useState(project.description ?? "");
   const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
 
   const handleSave = async () => {
+    if (!title.trim()) {
+      setError("Title is required.");
+      return;
+    }
     setSaving(true);
     setError(null);
-    setSuccess(false);
     try {
       await onUpdateProject({
-        name: name.trim(),
+        title: title.trim(),
         description: description.trim() || null,
       });
-      setSuccess(true);
     } catch {
       setError("Failed to update project.");
     } finally {
@@ -33,17 +33,12 @@ const ProjectSettings = ({ project, onUpdateProject, onDeleteProject }: Props) =
   };
 
   const handleDelete = async () => {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete "${project.name}"? This cannot be undone.`,
-    );
-    if (!confirmed) return;
-    setDeleting(true);
-    try {
-      await onDeleteProject();
-    } catch {
-      setError("Failed to delete project.");
-      setDeleting(false);
-    }
+    if (
+      !window.confirm(
+        `Are you sure you want to delete "${project.title}"? This cannot be undone.`,
+      )
+    ) return;
+    await onDeleteProject();
   };
 
   return (
@@ -56,65 +51,57 @@ const ProjectSettings = ({ project, onUpdateProject, onDeleteProject }: Props) =
         </div>
       )}
 
-      {success && (
-        <div className="proj-info" style={{ marginBottom: 12 }}>
-          Project updated successfully.
+      <div className="proj-form" style={{ maxWidth: 480 }}>
+        <div className="proj-field">
+          <label className="proj-label" htmlFor="settings-title">Title</label>
+          <input
+            id="settings-title"
+            className="proj-input"
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
         </div>
-      )}
 
-      <div className="proj-settings-section">
-        <h3>General</h3>
-        <div className="proj-form" style={{ maxWidth: 480 }}>
-          <div className="proj-field">
-            <label htmlFor="settings-name">Project Name</label>
-            <input
-              id="settings-name"
-              className="proj-input"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
+        <div className="proj-field">
+          <label className="proj-label" htmlFor="settings-desc">Description</label>
+          <textarea
+            id="settings-desc"
+            className="proj-textarea"
+            rows={3}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </div>
 
-          <div className="proj-field">
-            <label htmlFor="settings-desc">Description</label>
-            <textarea
-              id="settings-desc"
-              className="proj-textarea"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
-
-          <div className="proj-form-actions">
-            <button
-              type="button"
-              className="proj-btn"
-              disabled={saving || !name.trim()}
-              onClick={() => void handleSave()}
-            >
-              {saving ? "Saving..." : "Save Changes"}
-            </button>
-          </div>
+        <div className="proj-form-actions">
+          <button
+            type="button"
+            className="proj-btn"
+            disabled={saving}
+            onClick={() => void handleSave()}
+          >
+            {saving ? "Saving..." : "Save Changes"}
+          </button>
         </div>
       </div>
 
-      <div className="proj-settings-section">
-        <h3>Danger Zone</h3>
-        <div className="proj-danger-zone">
-          <p>
-            Deleting this project will permanently remove all issues, members,
-            and data. This action cannot be undone.
-          </p>
-          <button
-            type="button"
-            className="proj-btn proj-btn--danger"
-            disabled={deleting}
-            onClick={() => void handleDelete()}
-          >
-            {deleting ? "Deleting..." : "Delete Project"}
-          </button>
-        </div>
+      <hr style={{ margin: "32px 0", borderColor: "var(--panel-border)" }} />
+
+      <div>
+        <h3 style={{ margin: "0 0 8px", fontSize: 16, color: "var(--danger)" }}>
+          Danger Zone
+        </h3>
+        <p style={{ margin: "0 0 12px", fontSize: 13, color: "var(--text-soft)" }}>
+          Deleting a project removes all its issues and members. This action cannot be undone.
+        </p>
+        <button
+          type="button"
+          className="proj-btn proj-btn--danger"
+          onClick={() => void handleDelete()}
+        >
+          Delete Project
+        </button>
       </div>
     </div>
   );

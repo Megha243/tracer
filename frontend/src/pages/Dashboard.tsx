@@ -8,7 +8,8 @@ import {
   createProjectIssue,
   deleteProjectIssue,
 } from "../api/projects";
-import type { Project, ProjectIssue } from "../types/project";
+import type { Project } from "../types/project";
+import type { Issue, IssueCreateRequest, IssueUpdateRequest } from "../types/api";
 import IssueDrawer from "../components/projects/IssueDrawer";
 import "./projects.css";
 
@@ -31,22 +32,22 @@ const Dashboard = () => {
   const [error, setError] = useState<string | null>(null);
 
   // Selected project
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [issues, setIssues] = useState<ProjectIssue[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [issues, setIssues] = useState<Issue[]>([]);
   const [issuesLoading, setIssuesLoading] = useState(false);
   const [statusTab, setStatusTab] = useState<StatusTab>("all");
 
   // Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMode, setDrawerMode] = useState<"create" | "edit">("create");
-  const [editingIssue, setEditingIssue] = useState<ProjectIssue | null>(null);
+  const [editingIssue, setEditingIssue] = useState<Issue | null>(null);
 
   // Detail view state (clicking a card shows read-only detail)
-  const [viewingIssue, setViewingIssue] = useState<ProjectIssue | null>(null);
+  const [viewingIssue, setViewingIssue] = useState<Issue | null>(null);
 
   // Drag state
   const dragItemId = useRef<number | null>(null);
-  const [dragOverCol, setDragOverCol] = useState<ProjectIssue["status"] | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<Issue["status"] | null>(null);
 
   // ── Load projects ──────────────────────────────────────
   const loadProjects = useCallback(async () => {
@@ -69,7 +70,7 @@ const Dashboard = () => {
   useEffect(() => { void loadProjects(); }, [loadProjects]);
 
   // ── Load issues for selected project ───────────────────
-  const loadIssues = useCallback(async (projectId: string) => {
+  const loadIssues = useCallback(async (projectId: number) => {
     setIssuesLoading(true);
     try {
       const data = await listProjectIssues(projectId);
@@ -81,7 +82,7 @@ const Dashboard = () => {
   }, []);
 
   useEffect(() => {
-    if (selectedId) {
+    if (selectedId != null) {
       void loadIssues(selectedId);
     } else {
       setIssues([]);
@@ -92,8 +93,8 @@ const Dashboard = () => {
 
   // ── Optimistic drag-and-drop status change ─────────────
   const handleStatusChange = useCallback(
-    async (issueId: number, newStatus: ProjectIssue["status"]) => {
-      if (!selectedId) return;
+    async (issueId: number, newStatus: Issue["status"]) => {
+      if (selectedId == null) return;
 
       // Optimistic update: immediately move the card in local state
       setIssues((prev) =>
@@ -110,14 +111,8 @@ const Dashboard = () => {
     [selectedId, loadIssues],
   );
 
-  const handleCreateIssue = async (data: {
-    title: string;
-    description?: string;
-    status?: string;
-    priority?: string;
-    assignee_id?: string;
-  }) => {
-    if (!selectedId) return;
+  const handleCreateIssue = async (data: IssueCreateRequest) => {
+    if (selectedId == null) return;
     await createProjectIssue(selectedId, data);
     await loadIssues(selectedId);
     setDrawerOpen(false);
@@ -125,9 +120,9 @@ const Dashboard = () => {
 
   const handleUpdateIssue = async (
     issueId: number,
-    data: { title?: string; description?: string; status?: string; priority?: string; assignee_id?: string },
+    data: IssueUpdateRequest,
   ) => {
-    if (!selectedId) return;
+    if (selectedId == null) return;
     await updateProjectIssue(selectedId, issueId, data);
     await loadIssues(selectedId);
     setDrawerOpen(false);
@@ -135,7 +130,7 @@ const Dashboard = () => {
   };
 
   const handleDeleteIssue = async (issueId: number) => {
-    if (!selectedId) return;
+    if (selectedId == null) return;
     await deleteProjectIssue(selectedId, issueId);
     await loadIssues(selectedId);
     setViewingIssue(null);
@@ -149,7 +144,7 @@ const Dashboard = () => {
     setDrawerOpen(true);
   };
 
-  const openEditDrawer = (issue: ProjectIssue) => {
+  const openEditDrawer = (issue: Issue) => {
     setViewingIssue(null);
     setEditingIssue(issue);
     setDrawerMode("edit");
@@ -158,13 +153,13 @@ const Dashboard = () => {
 
   // ── Drag-and-drop ─────────────────────────────────────
   const onDragStart = (issueId: number) => { dragItemId.current = issueId; };
-  const onDragOver = (e: React.DragEvent, col: ProjectIssue["status"]) => {
+  const onDragOver = (e: React.DragEvent, col: Issue["status"]) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
     setDragOverCol(col);
   };
   const onDragLeave = () => { setDragOverCol(null); };
-  const onDrop = (col: ProjectIssue["status"]) => {
+  const onDrop = (col: Issue["status"]) => {
     const id = dragItemId.current;
     dragItemId.current = null;
     setDragOverCol(null);
@@ -176,7 +171,7 @@ const Dashboard = () => {
   const onDragEnd = () => { dragItemId.current = null; setDragOverCol(null); };
 
   // ── Board columns — when a specific status tab is selected, show only that column ──
-  const allBoardColumns: { key: ProjectIssue["status"]; label: string }[] = [
+  const allBoardColumns: { key: Issue["status"]; label: string }[] = [
     { key: "open", label: "To Do" },
     { key: "in_progress", label: "Ongoing" },
     { key: "closed", label: "Done" },
@@ -234,7 +229,7 @@ const Dashboard = () => {
                 className={`home__project-item${selectedId === p.id ? " home__project-item--active" : ""}`}
                 onClick={() => { setSelectedId(p.id); setViewingIssue(null); }}
               >
-                {p.name}
+                {p.title}
               </button>
             ))}
           </div>
@@ -335,7 +330,7 @@ const Dashboard = () => {
                     to={`/projects/${selectedProject.id}`}
                     style={{ textDecoration: "none", color: "var(--text-h)" }}
                   >
-                    <h2 style={{ margin: 0, fontSize: 20 }}>{selectedProject.name}</h2>
+                    <h2 style={{ margin: 0, fontSize: 20 }}>{selectedProject.title}</h2>
                   </Link>
                   {selectedProject.description && (
                     <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--text-soft)" }}>
@@ -425,12 +420,19 @@ const Dashboard = () => {
         <IssueDrawer
           issue={drawerMode === "edit" ? editingIssue : null}
           members={selectedProject.members}
+          projectOwnerId={selectedProject.created_by}
           onClose={() => { setDrawerOpen(false); setEditingIssue(null); }}
           onSubmit={async (data) => {
             if (drawerMode === "edit" && editingIssue) {
               await handleUpdateIssue(editingIssue.id, data);
             } else {
-              await handleCreateIssue({ ...data, title: data.title ?? "" });
+              await handleCreateIssue({
+                title: data.title ?? "",
+                description: data.description ?? "",
+                assignee_id: data.assignee_id ?? "",
+                status: data.status,
+                priority: data.priority,
+              });
             }
           }}
           onDelete={drawerMode === "edit" && editingIssue ? () => handleDeleteIssue(editingIssue.id) : undefined}

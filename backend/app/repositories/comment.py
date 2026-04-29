@@ -33,6 +33,11 @@ class CommentRepository:
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
 
+    async def update(self, *, comment: Comment) -> Comment:
+        await self.db.commit()
+        await self.db.refresh(comment)
+        return comment
+
     async def delete(self, *, comment: Comment) -> None:
         await self.db.delete(comment)
         await self.db.commit()

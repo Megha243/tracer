@@ -60,22 +60,21 @@ const ProjectMembers = ({ members, isOwner, onAddMember, onRemoveMember }: Props
 
       <div className="proj-members-list">
         {members.map((m) => (
-          <div key={m.id} className="proj-member-row">
+          <div key={m.user_id} className="proj-member-row">
             <div className="proj-member-avatar">
-              {m.username.charAt(0).toUpperCase()}
+              {(m.username ?? "?").charAt(0).toUpperCase()}
             </div>
             <div className="proj-member-info">
-              <div className="proj-member-name">{m.username}</div>
-              <div className="proj-member-email">{m.email}</div>
+              <div className="proj-member-name">{m.username ?? "Unknown"}</div>
+              <div className="proj-member-email" style={{ fontSize: 12, color: "var(--text-soft)" }}>
+                Joined {new Date(m.added_at).toLocaleDateString()}
+              </div>
             </div>
-            <span className={`proj-badge${m.role === "owner" ? " proj-badge--owner" : ""}`}>
-              {m.role}
-            </span>
-            {isOwner && m.role !== "owner" && (
+            {isOwner && (
               <button
                 type="button"
                 className="proj-btn proj-btn--danger proj-btn--sm"
-                onClick={() => void onRemoveMember(m.id)}
+                onClick={() => void onRemoveMember(m.user_id)}
               >
                 Remove
               </button>

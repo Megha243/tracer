@@ -1,18 +1,19 @@
 import { useState, useRef, useCallback } from "react";
-import type { ProjectIssue, ProjectMember } from "../../types/project";
+import type { Issue } from "../../types/api";
+import type { ProjectMember } from "../../types/project";
 
 type Props = {
-  issues: ProjectIssue[];
+  issues: Issue[];
   members: ProjectMember[];
   onCreateIssue: () => void;
-  onEditIssue: (issue: ProjectIssue) => void;
-  onViewIssue: (issue: ProjectIssue) => void;
+  onEditIssue: (issue: Issue) => void;
+  onViewIssue: (issue: Issue) => void;
   onDeleteIssue: (id: number) => void;
-  onStatusChange: (issueId: number, newStatus: ProjectIssue["status"]) => Promise<void>;
+  onStatusChange: (issueId: number, newStatus: Issue["status"]) => Promise<void>;
 };
 
 type Column = {
-  key: ProjectIssue["status"];
+  key: Issue["status"];
   label: string;
 };
 
@@ -22,7 +23,7 @@ const COLUMNS: Column[] = [
   { key: "closed", label: "Closed" },
 ];
 
-const PRIORITIES: ProjectIssue["priority"][] = ["low", "medium", "high", "critical"];
+const PRIORITIES: Issue["priority"][] = ["low", "medium", "high", "critical"];
 
 const priorityLabel = (p: string) => p.charAt(0).toUpperCase() + p.slice(1);
 
@@ -35,19 +36,19 @@ const ProjectBoard = ({
 }: Props) => {
   // ── Filters / search / sort ────────────────────────────
   const [search, setSearch] = useState("");
-  const [priorityFilter, setPriorityFilter] = useState<ProjectIssue["priority"] | "">("");
+  const [priorityFilter, setPriorityFilter] = useState<Issue["priority"] | "">("");
   const [assigneeFilter, setAssigneeFilter] = useState("");
   const [sortBy, setSortBy] = useState<"priority" | "updated" | "title">("priority");
 
   // ── Drag state ─────────────────────────────────────────
   const dragItemId = useRef<number | null>(null);
-  const [dragOverCol, setDragOverCol] = useState<ProjectIssue["status"] | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<Issue["status"] | null>(null);
 
   const onDragStart = useCallback((issueId: number) => {
     dragItemId.current = issueId;
   }, []);
 
-  const onDragOver = useCallback((e: React.DragEvent, colKey: ProjectIssue["status"]) => {
+  const onDragOver = useCallback((e: React.DragEvent, colKey: Issue["status"]) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
     setDragOverCol(colKey);
@@ -58,7 +59,7 @@ const ProjectBoard = ({
   }, []);
 
   const onDrop = useCallback(
-    (colKey: ProjectIssue["status"]) => {
+    (colKey: Issue["status"]) => {
       const id = dragItemId.current;
       dragItemId.current = null;
       setDragOverCol(null);
@@ -97,9 +98,7 @@ const ProjectBoard = ({
   }));
 
   // Unique assignees for filter dropdown
-  const assignees = Array.from(
-    new Map(members.map((m) => [m.id, m])).values(),
-  );
+  const assignees = members;
 
   return (
     <div>
@@ -116,7 +115,7 @@ const ProjectBoard = ({
         <select
           className="proj-select"
           value={priorityFilter}
-          onChange={(e) => setPriorityFilter(e.target.value as ProjectIssue["priority"] | "")}
+          onChange={(e) => setPriorityFilter(e.target.value as Issue["priority"] | "")}
           style={{ maxWidth: 140, padding: "8px 10px", fontSize: 13 }}
         >
           <option value="">All priorities</option>
@@ -132,7 +131,7 @@ const ProjectBoard = ({
         >
           <option value="">All assignees</option>
           {assignees.map((m) => (
-            <option key={m.id} value={m.id}>{m.username}</option>
+            <option key={m.user_id} value={m.user_id}>{m.username ?? m.user_id}</option>
           ))}
         </select>
         <select

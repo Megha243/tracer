@@ -23,6 +23,8 @@ export interface Comment {
   body: string;
   issue_id: number;
   author_id: string | null;
+  parent_id: number | null;
+  author_name: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -45,10 +47,11 @@ export interface Issue {
 
 export interface IssueCreateRequest {
   title: string;
-  description?: string | null;
+  description: string;
   status?: IssueStatus;
   priority?: IssuePriority;
-  assignee_id?: string | null;
+  assignee_id: string;
+  project_id?: number;
 }
 
 export interface IssueUpdateRequest {
@@ -67,6 +70,11 @@ export interface IssueFilters {
 }
 
 export interface CommentCreateRequest {
+  body: string;
+  parent_id?: number | null;
+}
+
+export interface CommentUpdateRequest {
   body: string;
 }
 

@@ -131,12 +131,11 @@ def test_invalid_issue_status_transition_returns_422(client: TestClient, auth_to
     assert r.status_code == 200
     assert r.json()["status"] == "closed"
 
-    # Closed -> In Progress is NOT allowed
+    # Closed -> In Progress is now allowed (reopening)
     r = client.patch(
         f"/api/v1/issues/{issue_id}",
         json={"status": "in_progress"},
         headers=_auth_header(auth_tokens),
     )
-    assert r.status_code == 422
-    body = r.json()
-    assert body["detail"]["message"] == "Invalid status transition"
+    assert r.status_code == 200
+    assert r.json()["status"] == "in_progress"

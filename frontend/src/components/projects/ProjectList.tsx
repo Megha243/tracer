@@ -1,12 +1,13 @@
 import { useState, useMemo } from "react";
-import type { ProjectIssue, ProjectMember } from "../../types/project";
+import type { Issue } from "../../types/api";
+import type { ProjectMember } from "../../types/project";
 
 type Props = {
-  issues: ProjectIssue[];
+  issues: Issue[];
   members: ProjectMember[];
   onCreateIssue: () => void;
-  onEditIssue: (issue: ProjectIssue) => void;
-  onViewIssue: (issue: ProjectIssue) => void;
+  onEditIssue: (issue: Issue) => void;
+  onViewIssue: (issue: Issue) => void;
   onDeleteIssue: (id: number) => void;
 };
 
@@ -15,24 +16,18 @@ const statusLabel = (s: string) =>
 
 const priorityLabel = (p: string) => p.charAt(0).toUpperCase() + p.slice(1);
 
-type SortKey = "title" | "status" | "priority" | "assignee" | "updated";
+type SortKey = "title" | "status" | "priority" | "assignee";
 
-const STATUSES: ProjectIssue["status"][] = ["open", "in_progress", "closed"];
-const PRIORITIES: ProjectIssue["priority"][] = ["low", "medium", "high", "critical"];
-const PRIORITY_ORDER: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 const STATUS_ORDER: Record<string, number> = { open: 0, in_progress: 1, closed: 2 };
+const PRIORITY_ORDER: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 
 const ProjectList = ({ issues, members, onCreateIssue, onEditIssue, onViewIssue, onDeleteIssue }: Props) => {
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<ProjectIssue["status"] | "">("");
-  const [priorityFilter, setPriorityFilter] = useState<ProjectIssue["priority"] | "">("");
+  const [statusFilter, setStatusFilter] = useState<Issue["status"] | "">("");
+  const [priorityFilter, setPriorityFilter] = useState<Issue["priority"] | "">("");
   const [assigneeFilter, setAssigneeFilter] = useState("");
-  const [sortBy, setSortBy] = useState<SortKey>("priority");
-  const [sortAsc, setSortAsc] = useState(true);
-
-  const assignees = Array.from(
-    new Map(members.map((m) => [m.id, m])).values(),
-  );
+  const [sortKey, setSortKey] = useState<SortKey>("priority");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
   const filtered = useMemo(() => {
     return issues.filter((i) => {
@@ -45,47 +40,37 @@ const ProjectList = ({ issues, members, onCreateIssue, onEditIssue, onViewIssue,
   }, [issues, search, statusFilter, priorityFilter, assigneeFilter]);
 
   const sorted = useMemo(() => {
-    const dir = sortAsc ? 1 : -1;
+    const dir = sortDir === "asc" ? 1 : -1;
     return [...filtered].sort((a, b) => {
-      let cmp = 0;
-      switch (sortBy) {
-        case "title":
-          cmp = a.title.localeCompare(b.title);
-          break;
-        case "status":
-          cmp = (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9);
-          break;
-        case "priority":
-          cmp = (PRIORITY_ORDER[a.priority] ?? 9) - (PRIORITY_ORDER[b.priority] ?? 9);
-          break;
-        case "assignee":
-          cmp = (a.assignee_name ?? "zzz").localeCompare(b.assignee_name ?? "zzz");
-          break;
-        case "updated":
-          cmp = new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
-          break;
+      let cmp: number;
+      if (sortKey === "title") {
+        cmp = a.title.localeCompare(b.title);
+      } else if (sortKey === "status") {
+        cmp = (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9);
+      } else if (sortKey === "priority") {
+        cmp = (PRIORITY_ORDER[a.priority] ?? 9) - (PRIORITY_ORDER[b.priority] ?? 9);
+      } else {
+        cmp = (a.assignee_name ?? "zzz").localeCompare(b.assignee_name ?? "zzz");
       }
       return cmp * dir;
     });
-  }, [filtered, sortBy, sortAsc]);
+  }, [filtered, sortKey, sortDir]);
 
   const toggleSort = (key: SortKey) => {
-    if (sortBy === key) {
-      setSortAsc((v) => !v);
+    if (sortKey === key) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     } else {
-      setSortBy(key);
-      setSortAsc(true);
+      setSortKey(key);
+      setSortDir("asc");
     }
   };
 
-  const sortIndicator = (key: SortKey) => {
-    if (sortBy !== key) return "";
-    return sortAsc ? " ^" : " v";
-  };
+  const PRIORITIES: Issue["priority"][] = ["low", "medium", "high", "critical"];
+  const STATUSES: Issue["status"][] = ["open", "in_progress", "closed"];
 
   return (
     <div>
-      {/* ── Toolbar ────────────────────────────────────────── */}
+      {/* Toolbar */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 16 }}>
         <input
           className="proj-input"
@@ -98,7 +83,7 @@ const ProjectList = ({ issues, members, onCreateIssue, onEditIssue, onViewIssue,
         <select
           className="proj-select"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as ProjectIssue["status"] | "")}
+          onChange={(e) => setStatusFilter(e.target.value as Issue["status"] | "")}
           style={{ maxWidth: 140, padding: "8px 10px", fontSize: 13 }}
         >
           <option value="">All statuses</option>
@@ -109,7 +94,7 @@ const ProjectList = ({ issues, members, onCreateIssue, onEditIssue, onViewIssue,
         <select
           className="proj-select"
           value={priorityFilter}
-          onChange={(e) => setPriorityFilter(e.target.value as ProjectIssue["priority"] | "")}
+          onChange={(e) => setPriorityFilter(e.target.value as Issue["priority"] | "")}
           style={{ maxWidth: 140, padding: "8px 10px", fontSize: 13 }}
         >
           <option value="">All priorities</option>
@@ -124,8 +109,8 @@ const ProjectList = ({ issues, members, onCreateIssue, onEditIssue, onViewIssue,
           style={{ maxWidth: 160, padding: "8px 10px", fontSize: 13 }}
         >
           <option value="">All assignees</option>
-          {assignees.map((m) => (
-            <option key={m.id} value={m.id}>{m.username}</option>
+          {members.map((m) => (
+            <option key={m.user_id} value={m.user_id}>{m.username ?? m.user_id}</option>
           ))}
         </select>
         <div style={{ marginLeft: "auto" }}>
@@ -135,23 +120,25 @@ const ProjectList = ({ issues, members, onCreateIssue, onEditIssue, onViewIssue,
         </div>
       </div>
 
-      {/* ── Sortable column headers ────────────────────────── */}
-      {sorted.length > 0 && (
-        <div
-          className="proj-issue-row"
-          style={{ background: "transparent", border: "none", padding: "0 16px 6px", cursor: "pointer", fontFamily: "var(--mono)", fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--text-soft)" }}
-        >
-          <span onClick={() => toggleSort("title")}>Title{sortIndicator("title")}</span>
-          <span onClick={() => toggleSort("status")}>Status{sortIndicator("status")}</span>
-          <span onClick={() => toggleSort("priority")}>Priority{sortIndicator("priority")}</span>
-          <span onClick={() => toggleSort("assignee")}>Assignee{sortIndicator("assignee")}</span>
-          <span>Actions</span>
-        </div>
-      )}
+      {/* Sort bar */}
+      <div style={{ display: "flex", gap: 16, fontSize: 12, fontWeight: 600, color: "var(--text-soft)", marginBottom: 8, padding: "0 4px" }}>
+        {(["title", "status", "priority", "assignee"] as SortKey[]).map((k) => (
+          <button
+            key={k}
+            type="button"
+            style={{ background: "none", border: 0, font: "inherit", color: sortKey === k ? "var(--accent)" : "inherit", cursor: "pointer", padding: 0 }}
+            onClick={() => toggleSort(k)}
+          >
+            {k.charAt(0).toUpperCase() + k.slice(1)}
+            {sortKey === k && (sortDir === "asc" ? " ↑" : " ↓")}
+          </button>
+        ))}
+      </div>
 
+      {/* Issue rows */}
       {sorted.length === 0 ? (
-        <div className="proj-empty" style={{ padding: "20px 0" }}>
-          <p style={{ color: "var(--text-soft)" }}>
+        <div className="proj-info" style={{ padding: 24 }}>
+          <p style={{ margin: 0, color: "var(--text-soft)" }}>
             {issues.length === 0
               ? "No issues yet. Create your first issue to get started."
               : "No issues match the current filters."}

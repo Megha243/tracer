@@ -1,41 +1,39 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { createProject } from "../api/projects";
 import "./projects.css";
 
 const CreateProject = () => {
   const navigate = useNavigate();
-  const [name, setName] = useState("");
+  const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [memberEmails, setMemberEmails] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [emails, setEmails] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const canSubmit = name.trim().length > 0 && !submitting;
-
-  const onSubmit = async (e: React.FormEvent) => {
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!canSubmit) return;
-
+    if (!title.trim()) {
+      setError("Project title is required.");
+      return;
+    }
     setSubmitting(true);
     setError(null);
-
     try {
-      const emails = memberEmails
-        .split(",")
+      const memberEmails = emails
+        .split(/[,\n]+/)
         .map((s) => s.trim())
         .filter(Boolean);
 
       const project = await createProject({
-        name: name.trim(),
-        description: description.trim() || null,
-        member_emails: emails.length > 0 ? emails : undefined,
+        title: title.trim(),
+        description: description.trim() || undefined,
+        member_emails: memberEmails.length > 0 ? memberEmails : undefined,
       });
-
       navigate(`/projects/${project.id}`);
     } catch {
-      setError("Failed to create project. Please try again.");
+      setError("Failed to create project.");
     } finally {
       setSubmitting(false);
     }
@@ -45,95 +43,84 @@ const CreateProject = () => {
     <main className="proj-page">
       <section className="proj-hero proj-panel">
         <div className="proj-hero-copy">
-          <p className="proj-kicker">New project</p>
+          <p className="proj-kicker">New</p>
           <h1 className="proj-title">Create Project</h1>
-          <p className="proj-subtitle">
-            Set up a new project for your team. You can add members and
-            configure settings later.
-          </p>
-        </div>
-        <div className="proj-hero-actions">
-          <Link to="/projects" className="proj-btn proj-btn--ghost">
-            Cancel
-          </Link>
         </div>
       </section>
 
-      {error && (
-        <div className="proj-alert" role="alert">
-          <span>{error}</span>
-        </div>
-      )}
+      <section className="proj-panel" style={{ maxWidth: 600 }}>
+        {error && (
+          <div className="proj-alert" role="alert" style={{ marginBottom: 16 }}>
+            <span>{error}</span>
+          </div>
+        )}
 
-      <section className="proj-panel">
-        <div className="proj-form-layout">
-          <div className="proj-form-aside">
-            <p className="proj-kicker">Details</p>
-            <h2 style={{ margin: "0 0 8px" }}>Project info</h2>
-            <p style={{ fontSize: 14, color: "var(--text)", lineHeight: 1.6 }}>
-              Give your project a name and optional description. A short key
-              will be generated automatically.
-            </p>
+        <form className="proj-form" onSubmit={onSubmit}>
+          <div className="proj-field">
+            <label className="proj-label" htmlFor="proj-title">
+              Title
+            </label>
+            <input
+              id="proj-title"
+              className="proj-input"
+              type="text"
+              placeholder="My Awesome Project"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+              autoFocus
+            />
           </div>
 
-          <div className="proj-form-panel">
-            <form className="proj-form" onSubmit={(e) => void onSubmit(e)}>
-              <div className="proj-field">
-                <label htmlFor="proj-name">Project Name *</label>
-                <input
-                  id="proj-name"
-                  className="proj-input"
-                  type="text"
-                  placeholder="e.g. Tracer Frontend"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  autoFocus
-                />
-              </div>
-
-              <div className="proj-field">
-                <label htmlFor="proj-desc">Description</label>
-                <textarea
-                  id="proj-desc"
-                  className="proj-textarea"
-                  placeholder="What is this project about?"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                />
-                <span className="proj-field-hint">Optional</span>
-              </div>
-
-              <div className="proj-field">
-                <label htmlFor="proj-members">Invite Members</label>
-                <input
-                  id="proj-members"
-                  className="proj-input"
-                  type="text"
-                  placeholder="alice@email.com, bob@email.com"
-                  value={memberEmails}
-                  onChange={(e) => setMemberEmails(e.target.value)}
-                />
-                <span className="proj-field-hint">
-                  Comma-separated emails. You can also add members later.
-                </span>
-              </div>
-
-              <div className="proj-form-actions">
-                <button
-                  type="submit"
-                  className="proj-btn"
-                  disabled={!canSubmit}
-                >
-                  {submitting ? "Creating..." : "Create Project"}
-                </button>
-                <Link to="/projects" className="proj-btn proj-btn--ghost">
-                  Cancel
-                </Link>
-              </div>
-            </form>
+          <div className="proj-field">
+            <label className="proj-label" htmlFor="proj-desc">
+              Description <span style={{ fontWeight: 400, color: "var(--text-soft)" }}>(optional)</span>
+            </label>
+            <textarea
+              id="proj-desc"
+              className="proj-textarea"
+              rows={3}
+              placeholder="Brief description of the project..."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
           </div>
-        </div>
+
+          <div className="proj-field">
+            <label className="proj-label" htmlFor="proj-members">
+              Invite Members <span style={{ fontWeight: 400, color: "var(--text-soft)" }}>(optional)</span>
+            </label>
+            <textarea
+              id="proj-members"
+              className="proj-textarea"
+              rows={2}
+              placeholder="alice@example.com, bob@example.com"
+              value={emails}
+              onChange={(e) => setEmails(e.target.value)}
+            />
+            <span style={{ fontSize: 12, color: "var(--text-soft)" }}>
+              Comma-separated email addresses of existing users.
+            </span>
+          </div>
+
+          <div className="proj-form-actions">
+            <button
+              type="submit"
+              className="proj-btn"
+              disabled={submitting}
+            >
+              {submitting ? "Creating..." : "Create Project"}
+            </button>
+            <button
+              type="button"
+              className="proj-btn proj-btn--ghost"
+              onClick={() => navigate("/projects")}
+              disabled={submitting}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
       </section>
     </main>
   );
