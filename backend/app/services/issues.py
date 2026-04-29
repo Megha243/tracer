@@ -42,6 +42,8 @@ class IssueService:
         assignee_id: UUID | None,
         project_id: int | None,
         q: str | None,
+        sort_by: str = "created_at",
+        sort_order: str = "desc",
         offset: int,
         limit: int,
     ) -> list[Issue]:
@@ -51,6 +53,8 @@ class IssueService:
             assignee_id=assignee_id,
             project_id=project_id,
             q=q,
+            sort_by=sort_by,
+            sort_order=sort_order,
             offset=offset,
             limit=limit,
         )
