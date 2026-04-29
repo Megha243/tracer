@@ -1,12 +1,10 @@
 import { useState, useEffect, useRef } from "react";
 import type { Issue, IssueStatus, IssuePriority } from "../../types/api";
 import type { ProjectMember } from "../../types/project";
-import IssueComments from "./IssueComments";
 
 type Props = {
   issue: Issue | null; // null = create mode
   members: ProjectMember[];
-  projectOwnerId?: string | null;
   onClose: () => void;
   onSubmit: (data: {
     title?: string;
@@ -18,7 +16,7 @@ type Props = {
   onDelete?: () => void;
 };
 
-const IssueDrawer = ({ issue, members, projectOwnerId, onClose, onSubmit, onDelete }: Props) => {
+const IssueDrawer = ({ issue, members, onClose, onSubmit, onDelete }: Props) => {
   const [title, setTitle] = useState(issue?.title ?? "");
   const [description, setDescription] = useState(issue?.description ?? "");
   const [status, setStatus] = useState<"open" | "in_progress" | "closed">(issue?.status ?? "open");
@@ -160,14 +158,6 @@ const IssueDrawer = ({ issue, members, projectOwnerId, onClose, onSubmit, onDele
               ))}
             </select>
           </div>
-
-          {/* Comments section — only in edit mode (existing issue) */}
-          {issue && (
-            <IssueComments
-              issueId={issue.id}
-              projectOwnerId={projectOwnerId}
-            />
-          )}
         </div>
 
         <div className="proj-drawer-footer">

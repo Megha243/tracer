@@ -27,7 +27,6 @@ export interface Comment {
   author_name: string | null;
   created_at: string;
   updated_at: string;
-  replies: Comment[];
 }
 
 export interface Issue {

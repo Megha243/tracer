@@ -28,6 +28,7 @@ class IssueRepository:
                 selectinload(Issue.comments),
                 joinedload(Issue.creator),
                 joinedload(Issue.assignee),
+                joinedload(Issue.project),
             )
         )
         result = await self.db.execute(stmt)

@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import inspect as sa_inspect
 
 from app.models.issue import IssuePriority, IssueStatus
-from app.schemas.comment import CommentRead
+from app.schemas.comment import CommentBrief
 from app.schemas.tag import TagRead
 
 
@@ -44,7 +44,7 @@ class IssueRead(IssueBase):
     created_at: datetime
     updated_at: datetime
     tags: list[TagRead] = Field(default_factory=list)
-    comments: list[CommentRead] = Field(default_factory=list)
+    comments: list[CommentBrief] = Field(default_factory=list)
     creator_name: str | None = None
     assignee_name: str | None = None
 

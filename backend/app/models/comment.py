@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import datetime
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 from sqlalchemy import ForeignKey, Integer, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base
+from app.models.base import GUID, Base
 
 if TYPE_CHECKING:
     from app.models.issue import Issue
@@ -19,7 +20,9 @@ class Comment(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     issue_id: Mapped[int] = mapped_column(ForeignKey("issues.id", ondelete="CASCADE"))
-    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    author_id: Mapped[UUID | None] = mapped_column(
+        GUID, ForeignKey("users.id", ondelete="SET NULL"),
+    )
 
     # Nested comments — self-referential FK
     parent_id: Mapped[int | None] = mapped_column(
@@ -37,17 +40,22 @@ class Comment(Base):
 
     # Relationships
     author: Mapped[User] = relationship("User", back_populates="comments", lazy="joined")
-    issue: Mapped[Issue] = relationship("Issue", back_populates="comments")
+    issue: Mapped[Issue] = relationship("Issue", back_populates="comments", lazy="noload")
+
+    # Self-referential relationships for nesting — set to noload to prevent
+    # recursive lazy-loading outside async context (MissingGreenlet).
+    # The API returns a flat list; the frontend builds the tree via parent_id.
     replies: Mapped[list[Comment]] = relationship(
         "Comment",
         back_populates="parent",
         cascade="all, delete-orphan",
-        lazy="selectin",
+        lazy="noload",
     )
     parent: Mapped[Comment | None] = relationship(
         "Comment",
         back_populates="replies",
         remote_side="Comment.id",
+        lazy="noload",
     )
 
     @property
