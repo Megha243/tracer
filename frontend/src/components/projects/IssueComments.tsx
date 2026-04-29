@@ -11,10 +11,37 @@ import {
 /* ----------------------------------------------------------------
    Types
    ---------------------------------------------------------------- */
+type CommentNode = Comment & { replies: CommentNode[] };
+
 type Props = {
   issueId: number;
   projectOwnerId?: string | null;
 };
+
+/* ----------------------------------------------------------------
+   Helper: flat list -> tree
+   ---------------------------------------------------------------- */
+function buildTree(flat: Comment[]): CommentNode[] {
+  const map = new Map<number, CommentNode>();
+  const roots: CommentNode[] = [];
+
+  for (const c of flat) {
+    map.set(c.id, { ...c, replies: [] });
+  }
+
+  for (const node of map.values()) {
+    if (node.parent_id != null) {
+      const parent = map.get(node.parent_id);
+      if (parent) {
+        parent.replies.push(node);
+        continue;
+      }
+    }
+    roots.push(node);
+  }
+
+  return roots;
+}
 
 /* ----------------------------------------------------------------
    Relative time helper
@@ -33,10 +60,10 @@ function timeAgo(iso: string): string {
 /* ----------------------------------------------------------------
    Count all comments in a tree
    ---------------------------------------------------------------- */
-function countComments(comments: Comment[]): number {
+function countComments(nodes: CommentNode[]): number {
   let total = 0;
-  for (const c of comments) {
-    total += 1 + countComments(c.replies ?? []);
+  for (const n of nodes) {
+    total += 1 + countComments(n.replies);
   }
   return total;
 }
@@ -52,7 +79,7 @@ function CommentItem({
   projectOwnerId,
   onRefresh,
 }: {
-  comment: Comment;
+  comment: CommentNode;
   depth: number;
   issueId: number;
   currentUserId: string | null;
@@ -228,7 +255,7 @@ function CommentItem({
       )}
 
       {/* Nested replies */}
-      {(comment.replies ?? []).map((child) => (
+      {comment.replies.map((child) => (
         <CommentItem
           key={child.id}
           comment={child}
@@ -251,14 +278,15 @@ const IssueComments = ({ issueId, projectOwnerId }: Props) => {
   const currentUserId =
     authState.status === "authenticated" ? authState.user.id : null;
 
-  const [comments, setComments] = useState<Comment[]>([]);
+  const [comments, setComments] = useState<CommentNode[]>([]);
   const [loading, setLoading] = useState(true);
   const [newBody, setNewBody] = useState("");
   const [posting, setPosting] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
-      setComments(await listComments(issueId));
+      const flat = await listComments(issueId);
+      setComments(buildTree(flat));
     } finally {
       setLoading(false);
     }

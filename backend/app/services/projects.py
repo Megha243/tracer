@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from uuid import UUID
+
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -104,7 +106,7 @@ class ProjectService:
         await self.repo.add_member(project_id=project_id, user_id=user.id)
 
     async def remove_member(
-        self, *, project_id: int, user_id, current_user: User
+        self, *, project_id: int, user_id: UUID, current_user: User
     ) -> None:
         project = await self._get_and_authorize(project_id, current_user)
         if (

@@ -37,8 +37,8 @@ class ProjectRepository:
             select(Project)
             .outerjoin(ProjectMember, ProjectMember.project_id == Project.id)
             .where(
-                (Project.created_by == str(user_id))
-                | (ProjectMember.user_id == str(user_id))
+                (Project.created_by == user_id)
+                | (ProjectMember.user_id == user_id)
             )
             .options(selectinload(Project.members))
             .distinct()
@@ -66,7 +66,7 @@ class ProjectRepository:
     async def remove_member(self, *, project_id: int, user_id: UUID) -> None:
         stmt = select(ProjectMember).where(
             ProjectMember.project_id == project_id,
-            ProjectMember.user_id == str(user_id),
+            ProjectMember.user_id == user_id,
         )
         result = await self.db.execute(stmt)
         member = result.scalar_one_or_none()
@@ -77,7 +77,7 @@ class ProjectRepository:
     async def is_member(self, *, project_id: int, user_id: UUID) -> bool:
         stmt = select(ProjectMember).where(
             ProjectMember.project_id == project_id,
-            ProjectMember.user_id == str(user_id),
+            ProjectMember.user_id == user_id,
         )
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none() is not None

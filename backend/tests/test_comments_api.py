@@ -267,7 +267,7 @@ class TestUpdateComment:
             await svc.update(comment_id=1, data=data, current_user=other_user)
 
         assert exc.value.status_code == 403
-        assert "permission" in exc.value.detail.lower()
+        assert "author" in exc.value.detail.lower()
 
     async def test_repo_update_not_called_when_not_author(
         self, svc: CommentService, author: User, other_user: User
