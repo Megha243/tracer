@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 
 from app.api.v1 import api_router
 from app.core.config import settings
@@ -36,6 +37,9 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
+
+# GZip middleware — compress responses over 500 bytes for faster transfers
+app.add_middleware(GZipMiddleware, minimum_size=500)
 
 # Request-id middleware runs for every request so even 429s/errors get an id
 app.add_middleware(RequestIdMiddleware)
