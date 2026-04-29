@@ -4,6 +4,7 @@ from app.models.base import Base
 from app.models.comment import Comment
 from app.models.email_token import EmailToken
 from app.models.issue import Issue, IssuePriority, IssueStatus
+from app.models.project import Project, ProjectMember
 from app.models.refresh_token import RefreshToken
 from app.models.tag import Tag
 from app.models.user import User
@@ -15,6 +16,8 @@ __all__ = [
     "IssuePriority",
     "IssueStatus",
     "EmailToken",
+    "Project",
+    "ProjectMember",
     "RefreshToken",
     "Tag",
     "User",

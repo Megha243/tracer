@@ -24,6 +24,7 @@ class IssueService:
             priority=data.priority.value,
             assignee_id=data.assignee_id,
             created_by=current_user.id,
+            project_id=data.project_id,
         )
         return await self.repo.create(issue=issue)
 
@@ -39,6 +40,7 @@ class IssueService:
         status: str | None,
         priority: str | None,
         assignee_id: UUID | None,
+        project_id: int | None,
         q: str | None,
         offset: int,
         limit: int,
@@ -47,6 +49,7 @@ class IssueService:
             status=status,
             priority=priority,
             assignee_id=assignee_id,
+            project_id=project_id,
             q=q,
             offset=offset,
             limit=limit,

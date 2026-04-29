@@ -24,6 +24,7 @@ class IssueCreate(BaseModel):
     status: IssueStatus = IssueStatus.OPEN
     priority: IssuePriority = IssuePriority.MEDIUM
     assignee_id: UUID
+    project_id: int | None = None
 
 
 class IssueUpdate(BaseModel):
@@ -39,6 +40,7 @@ class IssueRead(IssueBase):
 
     id: int
     created_by: UUID
+    project_id: int | None = None
     created_at: datetime
     updated_at: datetime
     tags: list[TagRead] = Field(default_factory=list)
