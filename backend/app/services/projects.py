@@ -6,7 +6,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.project import Project
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.repositories.project import ProjectRepository
 from app.repositories.user import UserRepository
 from app.schemas.project import ProjectCreate, ProjectUpdate
@@ -51,10 +51,13 @@ class ProjectService:
         self, *, project_id: int, data: ProjectUpdate, current_user: User
     ) -> dict:
         project = await self._get_and_authorize(project_id, current_user)
-        if project.created_by != current_user.id:
+        if (
+            UserRole(current_user.role) != UserRole.OWNER
+            and project.created_by != current_user.id
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only the project creator can update this project",
+                detail="Only the project creator or an owner can update this project",
             )
         if data.title is not None:
             project.title = data.title
@@ -65,10 +68,13 @@ class ProjectService:
 
     async def delete(self, *, project_id: int, current_user: User) -> None:
         project = await self._get_and_authorize(project_id, current_user)
-        if project.created_by != current_user.id:
+        if (
+            UserRole(current_user.role) != UserRole.OWNER
+            and project.created_by != current_user.id
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only the project creator can delete this project",
+                detail="Only the project creator or an owner can delete this project",
             )
         await self.repo.delete(project=project)
 
@@ -76,10 +82,13 @@ class ProjectService:
         self, *, project_id: int, email: str, current_user: User
     ) -> None:
         project = await self._get_and_authorize(project_id, current_user)
-        if project.created_by != current_user.id:
+        if (
+            UserRole(current_user.role) != UserRole.OWNER
+            and project.created_by != current_user.id
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only the project creator can add members",
+                detail="Only the project creator or an owner can add members",
             )
         user = await self.users.get_by_email(email)
         if user is None:
@@ -98,10 +107,13 @@ class ProjectService:
         self, *, project_id: int, user_id, current_user: User
     ) -> None:
         project = await self._get_and_authorize(project_id, current_user)
-        if project.created_by != current_user.id:
+        if (
+            UserRole(current_user.role) != UserRole.OWNER
+            and project.created_by != current_user.id
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only the project creator can remove members",
+                detail="Only the project creator or an owner can remove members",
             )
         await self.repo.remove_member(project_id=project_id, user_id=user_id)
 
@@ -114,6 +126,9 @@ class ProjectService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Project not found",
             )
+        # Owners can access any project
+        if UserRole(current_user.role) == UserRole.OWNER:
+            return project
         # Check if user is creator or member
         is_creator = project.created_by == current_user.id
         is_member = await self.repo.is_member(

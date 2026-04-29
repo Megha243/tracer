@@ -1,6 +1,6 @@
 """Schema package. Re-exports the public DTOs for convenient imports."""
 
-from app.schemas.comment import CommentBase, CommentCreate, CommentRead
+from app.schemas.comment import CommentCreate, CommentRead, CommentUpdate
 from app.schemas.issue import IssueBase, IssueCreate, IssueRead, IssueUpdate
 from app.schemas.password_reset import (
     ForgotPasswordRequest,
@@ -12,9 +12,9 @@ from app.schemas.token import RefreshRequest, TokenPair
 from app.schemas.user import UserBase, UserCreate, UserRead
 
 __all__ = [
-    "CommentBase",
     "CommentCreate",
     "CommentRead",
+    "CommentUpdate",
     "IssueBase",
     "IssueCreate",
     "IssueRead",
