@@ -64,3 +64,8 @@ export async function verifyEmail(token: string): Promise<TokenPair> {
 export async function resendVerification(email: string): Promise<void> {
   await api.post("/auth/resend-verification", { email });
 }
+
+export async function updateProfile(data: { username: string }): Promise<User> {
+  const { data: user } = await api.patch<User>("/auth/me", data);
+  return user;
+}

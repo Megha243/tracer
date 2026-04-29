@@ -1,0 +1,105 @@
+/**
+ * Project API — real backend calls via /api/v1/projects and /api/v1/issues.
+ */
+
+import { api } from "./client";
+import type {
+  Project,
+  ProjectCreateRequest,
+  ProjectUpdateRequest,
+  ProjectMember,
+} from "../types/project";
+import type { Issue } from "../types/api";
+import type { IssueCreateRequest, IssueUpdateRequest } from "../types/api";
+
+// ---------------------------------------------------------------------------
+// Project CRUD
+// ---------------------------------------------------------------------------
+
+export async function listProjects(): Promise<Project[]> {
+  const { data } = await api.get<Project[]>("/projects");
+  return data;
+}
+
+export async function getProject(id: number): Promise<Project> {
+  const { data } = await api.get<Project>(`/projects/${id}`);
+  return data;
+}
+
+export async function createProject(data: ProjectCreateRequest): Promise<Project> {
+  const { data: project } = await api.post<Project>("/projects", data);
+  return project;
+}
+
+export async function updateProject(
+  id: number,
+  data: ProjectUpdateRequest,
+): Promise<Project> {
+  const { data: project } = await api.patch<Project>(`/projects/${id}`, data);
+  return project;
+}
+
+export async function deleteProject(id: number): Promise<void> {
+  await api.delete(`/projects/${id}`);
+}
+
+// ---------------------------------------------------------------------------
+// Project Issues (uses the global /issues endpoint with project_id filter)
+// ---------------------------------------------------------------------------
+
+export async function listProjectIssues(projectId: number): Promise<Issue[]> {
+  const { data } = await api.get<Issue[]>("/issues", {
+    params: { project_id: projectId },
+  });
+  return data;
+}
+
+export async function createProjectIssue(
+  projectId: number,
+  data: IssueCreateRequest,
+): Promise<Issue> {
+  const { data: issue } = await api.post<Issue>("/issues", {
+    ...data,
+    project_id: projectId,
+  });
+  return issue;
+}
+
+export async function updateProjectIssue(
+  _projectId: number,
+  issueId: number,
+  data: IssueUpdateRequest,
+): Promise<Issue> {
+  const { data: issue } = await api.patch<Issue>(`/issues/${issueId}`, data);
+  return issue;
+}
+
+export async function deleteProjectIssue(
+  _projectId: number,
+  issueId: number,
+): Promise<void> {
+  await api.delete(`/issues/${issueId}`);
+}
+
+// ---------------------------------------------------------------------------
+// Project Members
+// ---------------------------------------------------------------------------
+
+export async function addProjectMember(
+  projectId: number,
+  email: string,
+): Promise<void> {
+  await api.post(`/projects/${projectId}/members`, { email });
+}
+
+export async function removeProjectMember(
+  projectId: number,
+  memberId: string,
+): Promise<void> {
+  await api.delete(`/projects/${projectId}/members`, {
+    data: { user_id: memberId },
+  });
+}
+
+// Re-export types for convenience
+export type { Project, ProjectMember };

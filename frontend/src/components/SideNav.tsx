@@ -14,15 +14,14 @@ type SideNavProps = {
 };
 
 const NAV: SideNavItem[] = [
-  { to: "/", label: "Dashboard" },
-  { to: "/issues", label: "Issues" },
-  { to: "/issues/create", label: "New issue" },
+  { to: "/", label: "Home" },
+  { to: "/projects", label: "Projects" },
+  { to: "/profile", label: "Profile" },
 ];
 
 const SideNav = ({ theme, onToggleTheme }: SideNavProps) => {
   const { state, setAnonymous } = useAuth();
 
-  const user = state.user;
   const loading = state.status === "loading";
 
   const onLogout = async () => {
@@ -35,8 +34,8 @@ const SideNav = ({ theme, onToggleTheme }: SideNavProps) => {
       <div className="snav__brand">
         <div className="snav__mark" aria-hidden="true" />
         <div className="snav__brandText">
-          <div className="snav__name">Tracer</div>
-          <div className="snav__tag">Issue tracker</div>
+          <div className="snav__name">ProjectApp</div>
+          <div className="snav__tag">Tracer</div>
         </div>
       </div>
 
@@ -70,35 +69,16 @@ const SideNav = ({ theme, onToggleTheme }: SideNavProps) => {
 
       <div className="snav__footer">
         {loading ? (
-          <span className="snav__metaMuted">Checking session…</span>
-        ) : user ? (
-          <>
-            <NavLink to="/profile" className="snav__metaLink">
-              Profile
-            </NavLink>
-            <span className="snav__sep" aria-hidden="true">
-              ·
-            </span>
-            <button
-              type="button"
-              className="snav__metaButton"
-              onClick={() => void onLogout()}
-            >
-              Logout
-            </button>
-          </>
+          <span className="snav__metaMuted">Checking session...</span>
         ) : (
-          <>
-            <NavLink to="/login" className="snav__metaLink">
-              Login
-            </NavLink>
-            <span className="snav__sep" aria-hidden="true">
-              ·
-            </span>
-            <NavLink to="/register" className="snav__metaLink">
-              Register
-            </NavLink>
-          </>
+          <button
+            type="button"
+            className="snav__metaButton"
+            onClick={() => void onLogout()}
+            style={{ width: "100%" }}
+          >
+            Logout
+          </button>
         )}
       </div>
     </aside>

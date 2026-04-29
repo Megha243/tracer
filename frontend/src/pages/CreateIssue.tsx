@@ -68,10 +68,10 @@ const CreateIssue = () => {
 
     const payload: IssueCreateRequest = {
       title: title.trim(),
-      description: description.trim() ? description : null,
+      description: description.trim() || title.trim(),
       status,
       priority,
-      assignee_id: assigneeId || null,
+      assignee_id: assigneeId || "",
     };
 
     setSubmitting(true);

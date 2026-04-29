@@ -20,6 +20,7 @@ class CommentRead(BaseModel):
     issue_id: int
     author_id: int | None
     parent_id: int | None
+    author_name: str | None = None
     created_at: datetime.datetime
     updated_at: datetime.datetime
     replies: list[CommentRead] = []  # nested replies

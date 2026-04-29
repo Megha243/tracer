@@ -21,7 +21,7 @@ describe("routes", () => {
 
   it("redirects unauthenticated users to /login for protected routes", async () => {
     renderWithRouter(<AppRoutes />, {
-      initialEntries: ["/issues"],
+      initialEntries: ["/"],
       authStatus: "anonymous",
     });
 

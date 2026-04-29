@@ -24,7 +24,7 @@ class IssueStatus(StrEnum):
 ALLOWED_STATUS_TRANSITIONS: dict[IssueStatus, set[IssueStatus]] = {
     IssueStatus.OPEN: {IssueStatus.IN_PROGRESS, IssueStatus.CLOSED},
     IssueStatus.IN_PROGRESS: {IssueStatus.OPEN, IssueStatus.CLOSED},
-    IssueStatus.CLOSED: set(),
+    IssueStatus.CLOSED: {IssueStatus.OPEN, IssueStatus.IN_PROGRESS},
 }
 
 

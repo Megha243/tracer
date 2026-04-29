@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import ForeignKey, Text, func
+from sqlalchemy import ForeignKey, Integer, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -27,6 +27,7 @@ class Comment(Base):
 
     # Nested comments — self-referential FK
     parent_id: Mapped[int | None] = mapped_column(
+        Integer,
         ForeignKey("comments.id", ondelete="CASCADE"),
         nullable=True,
         default=None,
@@ -40,7 +41,7 @@ class Comment(Base):
     )
 
     # Relationships
-    author: Mapped[User] = relationship("User", back_populates="comments")
+    author: Mapped[User] = relationship("User", back_populates="comments", lazy="joined")
     issue: Mapped[Issue] = relationship("Issue", back_populates="comments")
     replies: Mapped[list[Comment]] = relationship(
         "Comment",
@@ -53,3 +54,8 @@ class Comment(Base):
         back_populates="replies",
         remote_side="Comment.id",
     )
+
+    @property
+    def author_name(self) -> str | None:
+        """Expose author username for serialization."""
+        return self.author.username if self.author else None
