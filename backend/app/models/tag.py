@@ -15,7 +15,7 @@ class Tag(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(50), index=True)
     issue_id: Mapped[int] = mapped_column(
-        ForeignKey("issues.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("issues.id", ondelete="CASCADE"), nullable=False, index=True
     )
 
     issue: Mapped["Issue"] = relationship(back_populates="tags")
