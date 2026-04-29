@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.models.user import UserRole
+
 
 class UserBase(BaseModel):
     """Fields shared by request and response schemas."""
@@ -32,6 +34,7 @@ class UserRead(UserBase):
     id: UUID
     is_active: bool
     is_verified: bool
+    role: UserRole
     created_at: datetime
 
     # from_attributes=True lets Pydantic read values off an ORM instance
