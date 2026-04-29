@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload
 
 from app.models.comment import Comment
 
@@ -14,35 +14,38 @@ class CommentRepository:
     async def list_for_issue(
         self, *, issue_id: int, offset: int, limit: int
     ) -> list[Comment]:
-        """Return only top-level comments — replies are loaded via selectinload."""
+        """Return all comments for an issue (flat list, ordered by creation time).
+
+        The frontend builds the nested tree using parent_id.
+        """
         result = await self.db.execute(
             select(Comment)
-            .where(Comment.issue_id == issue_id, Comment.parent_id.is_(None))
-            .options(selectinload(Comment.replies))
+            .where(Comment.issue_id == issue_id)
+            .options(joinedload(Comment.author))
             .order_by(Comment.created_at.asc())
             .offset(offset)
             .limit(limit)
         )
-        return list(result.scalars().all())
+        return list(result.unique().scalars().all())
 
     async def get_by_id(self, comment_id: int) -> Comment | None:
         result = await self.db.execute(
             select(Comment)
             .where(Comment.id == comment_id)
-            .options(selectinload(Comment.replies))
+            .options(joinedload(Comment.author))
         )
-        return result.scalar_one_or_none()
+        return result.unique().scalar_one_or_none()
 
     async def create(self, *, comment: Comment) -> Comment:
         self.db.add(comment)
         await self.db.commit()
-        await self.db.refresh(comment)
+        await self.db.refresh(comment, attribute_names=["author"])
         return comment
 
     async def update(self, *, comment: Comment, body: str) -> Comment:
         comment.body = body
         await self.db.commit()
-        await self.db.refresh(comment)
+        await self.db.refresh(comment, attribute_names=["author"])
         return comment
 
     async def delete(self, *, comment: Comment) -> None:

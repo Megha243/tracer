@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -15,18 +16,19 @@ class CommentUpdate(BaseModel):
 
 
 class CommentRead(BaseModel):
+    """Flat comment — the frontend builds the nested tree using parent_id."""
+
     id: int
     body: str
     issue_id: int
-    author_id: int | None
-    parent_id: int | None
+    author_id: UUID | None
+    parent_id: int | None = None
     author_name: str | None = None
     created_at: datetime.datetime
     updated_at: datetime.datetime
-    replies: list[CommentRead] = []  # nested replies
 
     model_config = {"from_attributes": True}
 
 
-# Required for self-referential model rebuild
-CommentRead.model_rebuild()
+# Alias used by IssueRead to avoid pulling in the recursive replies field
+CommentBrief = CommentRead

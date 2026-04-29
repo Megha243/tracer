@@ -21,6 +21,7 @@ import ProjectDetails from "../components/projects/ProjectDetails";
 import ProjectMembers from "../components/projects/ProjectMembers";
 import ProjectSettings from "../components/projects/ProjectSettings";
 import IssueDrawer from "../components/projects/IssueDrawer";
+import IssueComments from "../components/projects/IssueComments";
 import "./projects.css";
 
 type Tab = "board" | "list" | "details" | "members" | "settings";
@@ -301,6 +302,12 @@ const ProjectDetail = () => {
                     </dl>
                   )}
                 </div>
+
+                {/* Comments section */}
+                <IssueComments
+                  issueId={viewingIssue.id}
+                  projectOwnerId={project.created_by}
+                />
               </div>
             </div>
           ) : (
@@ -353,7 +360,6 @@ const ProjectDetail = () => {
         <IssueDrawer
           issue={editingIssue}
           members={project.members}
-          projectOwnerId={project.created_by}
           onClose={() => { setDrawerOpen(false); setEditingIssue(null); }}
           onSubmit={async (data) => {
             if (editingIssue) {

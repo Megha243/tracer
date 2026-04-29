@@ -11,6 +11,7 @@ import {
 import type { Project } from "../types/project";
 import type { Issue, IssueCreateRequest, IssueUpdateRequest } from "../types/api";
 import IssueDrawer from "../components/projects/IssueDrawer";
+import IssueComments from "../components/projects/IssueComments";
 import "./projects.css";
 
 type StatusTab = "all" | "open" | "in_progress" | "closed";
@@ -319,6 +320,12 @@ const Dashboard = () => {
                     </dl>
                   )}
                 </div>
+
+                {/* Comments section */}
+                <IssueComments
+                  issueId={viewingIssue.id}
+                  projectOwnerId={selectedProject.created_by}
+                />
               </div>
             </div>
           ) : (
@@ -420,7 +427,6 @@ const Dashboard = () => {
         <IssueDrawer
           issue={drawerMode === "edit" ? editingIssue : null}
           members={selectedProject.members}
-          projectOwnerId={selectedProject.created_by}
           onClose={() => { setDrawerOpen(false); setEditingIssue(null); }}
           onSubmit={async (data) => {
             if (drawerMode === "edit" && editingIssue) {

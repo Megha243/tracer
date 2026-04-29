@@ -66,11 +66,13 @@ class Issue(Base):
         nullable=False,
     )
 
-    tags: Mapped[list["Tag"]] = relationship(back_populates="issue", cascade="all, delete-orphan")
-    comments: Mapped[list["Comment"]] = relationship(
-        back_populates="issue", cascade="all, delete-orphan"
+    tags: Mapped[list["Tag"]] = relationship(
+        back_populates="issue", cascade="all, delete-orphan", lazy="noload"
     )
-    project: Mapped["Project | None"] = relationship(back_populates="issues")
+    comments: Mapped[list["Comment"]] = relationship(
+        back_populates="issue", cascade="all, delete-orphan", lazy="noload"
+    )
+    project: Mapped["Project | None"] = relationship(back_populates="issues", lazy="noload")
     # Two separate FKs to users, so disambiguate with foreign_keys=
     assignee: Mapped["User | None"] = relationship(
         "User",
