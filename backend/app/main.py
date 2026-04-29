@@ -1,38 +1,107 @@
-from fastapi import FastAPI
+"""FastAPI entrypoint.
 
+Run locally: ``uvicorn app.main:app --reload``
+"""
+
+import logging
+import traceback
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+
+from app.api.v1 import api_router
 from app.core.config import settings
-from app.core.database import engine
-from app.models.base import Base
+from app.core.logging import RequestIdMiddleware, configure_logging
+from app.core.rate_limit import limiter
 
-# Import all models here so Base.metadata is populated
-# from app.models import user, issue, comment  ← uncomment as you add models
+# Configure root logger before anything else so imports below log correctly
+configure_logging()
 
-
-def create_tables() -> None:
-    """Create all tables on startup. Replace with Alembic when ready."""
-    Base.metadata.create_all(bind=engine)
+logger = logging.getLogger(__name__)
 
 
-def create_app() -> FastAPI:
-    app = FastAPI(
-        title="Issue Tracker API",
-        version="0.1.0",
-        debug=settings.DEBUG,
+app = FastAPI(
+    title=settings.PROJECT_NAME,
+    description="Tracer backend — async FastAPI with JWT auth.",
+    version="0.1.0",
+)
+
+# Rate limiter — attach to app state so @limiter.limit decorators work,
+# register the 429 handler, and install the middleware that runs them.
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(SlowAPIMiddleware)
+
+# Request-id middleware runs for every request so even 429s/errors get an id
+app.add_middleware(RequestIdMiddleware)
+
+# CORS required when the browser frontend runs on a different origin
+if settings.BACKEND_CORS_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.BACKEND_CORS_ORIGINS,
+        # Allow any Netlify deploy-preview or branch-deploy subdomain
+        allow_origin_regex=r"https://.*--tracer-frontendd\.netlify\.app",
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
     )
 
-    @app.on_event("startup")
-    async def on_startup() -> None:
-        create_tables()
+# ---------------------------------------------------------------------------
+# Global exception handlers
+# ---------------------------------------------------------------------------
 
-    @app.get("/health", tags=["health"])
-    def health_check() -> dict:
-        return {"status": "ok", "env": settings.APP_ENV}
+@app.exception_handler(RequestValidationError)
+async def request_validation_error_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """Return a structured 422 response for malformed / invalid requests."""
+    logger.warning("Validation error on %s %s: %s", request.method, request.url.path, exc.errors())
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": "Request validation failed",
+            "errors": [
+                {
+                    "loc": list(err.get("loc", [])),
+                    "msg": err.get("msg", ""),
+                    "type": err.get("type", ""),
+                }
+                for err in exc.errors()
+            ],
+        },
+    )
 
-    # Register routers here as you build them
-    # from app.api.v1 import auth, issues
-    # app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 
-    return app
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(
+    request: Request, exc: Exception
+) -> JSONResponse:
+    """Catch-all for unexpected server errors — log the traceback and return a
+    generic 500 so internal details never leak to the client."""
+    logger.error(
+        "Unhandled exception on %s %s: %s\n%s",
+        request.method,
+        request.url.path,
+        exc,
+        traceback.format_exc(),
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "An unexpected error occurred. Please try again later."},
+    )
 
 
-app = create_app()
+# Mount all v1 routers under /api/v1
+app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+
+
+@app.get("/health", tags=["health"], summary="Liveness probe")
+async def health() -> dict[str, str]:
+    """Cheap liveness probe — does NOT touch the database."""
+    return {"status": "ok"}

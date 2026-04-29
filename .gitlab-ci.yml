@@ -1,0 +1,175 @@
+stages:
+  - lint
+  - test
+  - build
+  - deploy
+
+default:
+  cache:
+    key:
+      files:
+        - frontend/package-lock.json
+    paths:
+      - frontend/node_modules
+
+frontend-lint:
+  stage: lint
+  image: node:20
+  rules:
+    - changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
+  script:
+    - cd frontend
+    - npm ci
+    - npm run lint
+
+frontend-test:
+  stage: test
+  image: node:20
+  rules:
+    - changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
+  script:
+    - cd frontend
+    - npm ci
+    - npm test
+
+backend-lint:
+  stage: lint
+  image: python:3.11
+  rules:
+    - changes:
+        - backend/**/*
+        - .gitlab-ci.yml
+  script:
+    - cd backend
+    - pip install ruff
+    - ruff check .
+
+backend-test:
+  stage: test
+  image: python:3.11
+  rules:
+    - changes:
+        - backend/**/*
+        - .gitlab-ci.yml
+  variables:
+    DATABASE_URL: "sqlite+aiosqlite:///:memory:"
+    SECRET_KEY: "ci-test-secret"
+    REFRESH_SECRET_KEY: "ci-test-refresh-secret"
+  script:
+    - cd backend
+    - pip install -r requirements.txt
+    - pytest -q
+
+backend-build-image:
+  stage: build
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  rules:
+    - changes:
+        - backend/**/*
+        - .gitlab-ci.yml
+  script:
+    - mkdir -p /kaniko/.docker
+    - |
+      AUTH=$(printf "%s:%s" "$DOCKERHUB_USER" "$DOCKERHUB_TOKEN" | base64 | tr -d '\n')
+      printf '{"auths":{"https://index.docker.io/v1/":{"auth":"%s"}}}' "$AUTH" > /kaniko/.docker/config.json
+    - /kaniko/executor
+      --context "$CI_PROJECT_DIR/backend"
+      --dockerfile "$CI_PROJECT_DIR/backend/Dockerfile"
+      --destination "docker.io/$DOCKERHUB_USER/tracer-backend:$CI_COMMIT_SHA"
+      --destination "docker.io/$DOCKERHUB_USER/tracer-backend:latest"
+
+backend-deploy:
+  stage: deploy
+  image: alpine:3
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"
+  needs: [backend-build-image]
+  script:
+    - apk add --no-cache curl
+    - echo "Triggering Render deploy"
+    - curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK_URL"
+    - |
+      curl --silent --request POST \
+        --header "PRIVATE-TOKEN: $GITLAB_API_TOKEN" \
+        --data-urlencode "note=Backend deploy triggered on Render (image tag $CI_COMMIT_SHA)" \
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/repository/commits/$CI_COMMIT_SHA/comments"
+  environment:
+    name: backend-$CI_COMMIT_REF_SLUG
+
+frontend-build:
+  stage: build
+  image: node:20
+  variables:
+    VITE_API_BASE_URL: $VITE_API_BASE_URL
+  rules:
+    - changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
+  script:
+    - cd frontend
+    - npm ci
+    - npm run build
+  artifacts:
+    paths:
+      - frontend/dist
+    expire_in: 1 week
+
+frontend-deploy-preview:
+  stage: deploy
+  image: node:20
+  rules:
+    - if: $CI_COMMIT_BRANCH != "main" && $CI_COMMIT_BRANCH != "dev"
+      changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
+  needs: [frontend-build]
+  script:
+    - npm install -g netlify-cli
+    - netlify deploy --dir=frontend/dist --site=$NETLIFY_SITE_ID --auth=$NETLIFY_AUTH_TOKEN --json > deploy.json
+    - DEPLOY_URL=$(node -e "console.log(require('./deploy.json').deploy_url)")
+    - echo "DEPLOY_URL=$DEPLOY_URL" > deploy.env
+    - echo "Preview URL $DEPLOY_URL"
+    - |
+      curl --silent --request POST \
+        --header "PRIVATE-TOKEN: $GITLAB_API_TOKEN" \
+        --data-urlencode "note=Preview deploy: $DEPLOY_URL" \
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/repository/commits/$CI_COMMIT_SHA/comments"
+  artifacts:
+    reports:
+      dotenv: deploy.env
+  environment:
+    name: preview/$CI_COMMIT_REF_SLUG
+    url: $DEPLOY_URL
+
+frontend-deploy-prod:
+  stage: deploy
+  image: node:20
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
+  needs: [frontend-build]
+  script:
+    - npm install -g netlify-cli
+    - netlify deploy --prod --dir=frontend/dist --site=$NETLIFY_SITE_ID --auth=$NETLIFY_AUTH_TOKEN --json > deploy.json
+    - DEPLOY_URL=$(node -e "console.log(require('./deploy.json').deploy_url)")
+    - echo "DEPLOY_URL=$DEPLOY_URL" > deploy.env
+    - echo "Production URL $DEPLOY_URL"
+    - |
+      curl --silent --request POST \
+        --header "PRIVATE-TOKEN: $GITLAB_API_TOKEN" \
+        --data-urlencode "note=Production deploy: $DEPLOY_URL" \
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/repository/commits/$CI_COMMIT_SHA/comments"
+  artifacts:
+    reports:
+      dotenv: deploy.env
+  environment:
+    name: production
+    url: $DEPLOY_URL

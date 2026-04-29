@@ -16,7 +16,20 @@ export default defineConfig([
       reactRefresh.configs.vite,
     ],
     languageOptions: {
-      globals: globals.browser,
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+      },
+    },
+    rules: {
+      // This codebase uses effects to drive simple request-state flags.
+      // Keep the rule on in the future if you refactor pages away from that pattern.
+      'react-hooks/set-state-in-effect': 'off',
+    },
+    rules: {
+      // This codebase uses effects to drive simple request-state flags.
+      // Keep the rule on in the future if you refactor pages away from that pattern.
+      'react-hooks/set-state-in-effect': 'off',
     },
   },
 ])

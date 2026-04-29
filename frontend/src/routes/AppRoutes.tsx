@@ -1,8 +1,10 @@
-import { Routes, Route } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 
+import { RequireAuth } from "../auth/RequireAuth";
 import Dashboard from "../pages/Dashboard";
 import Login from "../pages/Login";
 import Register from "../pages/Register";
+import Profile from "../pages/Profile";
 import IssueList from "../pages/IssueList";
 import IssueDetail from "../pages/IssueDetail";
 import CreateIssue from "../pages/CreateIssue";
@@ -12,15 +14,17 @@ import NotFound from "../pages/NotFound";
 const AppRoutes = () => {
   return (
     <Routes>
-      <Route path="/" element={<Dashboard />} />
-
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
 
-      <Route path="/issues" element={<IssueList />} />
-      <Route path="/issues/create" element={<CreateIssue />} />
-      <Route path="/issues/:id" element={<IssueDetail />} />
-      <Route path="/issues/:id/edit" element={<EditIssue />} />
+      <Route element={<RequireAuth />}>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/profile" element={<Profile />} />
+        <Route path="/issues" element={<IssueList />} />
+        <Route path="/issues/create" element={<CreateIssue />} />
+        <Route path="/issues/:id" element={<IssueDetail />} />
+        <Route path="/issues/:id/edit" element={<EditIssue />} />
+      </Route>
 
       <Route path="*" element={<NotFound />} />
     </Routes>
