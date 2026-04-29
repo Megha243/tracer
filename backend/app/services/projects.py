@@ -35,10 +35,8 @@ class ProjectService:
             if user and user.id != current_user.id:
                 await self.repo.add_member(project_id=project.id, user_id=user.id)
 
-        # Re-fetch to get full member list
-        project_id = project.id
-        self.db.expire_all()
-        project = await self.repo.get_by_id(project_id)
+        # Re-fetch with a fresh query to get full member list
+        project = await self.repo.get_by_id(project.id)
         return await self._to_read(project)
 
     async def get(self, *, project_id: int, current_user: User) -> dict:
@@ -129,6 +127,12 @@ class ProjectService:
         return project
 
     async def _to_read(self, project: Project) -> dict:
+        # Ensure all scalar + relationship attributes are loaded (avoids
+        # sync lazy-load MissingGreenlet errors after commit/expire).
+        await self.db.refresh(project, attribute_names=[
+            "id", "title", "description", "created_by",
+            "created_at", "updated_at", "members",
+        ])
         issue_count = await self.repo.get_issue_count(project.id)
         members = []
         for m in project.members:
