@@ -35,9 +35,10 @@ class ProjectService:
             if user and user.id != current_user.id:
                 await self.repo.add_member(project_id=project.id, user_id=user.id)
 
-        # Re-fetch to get full member list (expire cached state first)
+        # Re-fetch to get full member list
+        project_id = project.id
         self.db.expire_all()
-        project = await self.repo.get_by_id(project.id)
+        project = await self.repo.get_by_id(project_id)
         return await self._to_read(project)
 
     async def get(self, *, project_id: int, current_user: User) -> dict:
