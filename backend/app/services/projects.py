@@ -36,7 +36,7 @@ class ProjectService:
                 await self.repo.add_member(project_id=project.id, user_id=user.id)
 
         # Re-fetch to get full member list (expire cached state first)
-        await self.db.expire_all()
+        self.db.expire_all()
         project = await self.repo.get_by_id(project.id)
         return await self._to_read(project)
 
