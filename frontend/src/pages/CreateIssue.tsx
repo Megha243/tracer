@@ -1,11 +1,13 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import * as issuesApi from "../api/issues";
+import * as usersApi from "../api/users";
 import type {
   IssueCreateRequest,
   IssuePriority,
   IssueStatus,
+  User,
 } from "../types/api";
 import { extractErrorMessage } from "../utils/errors";
 import {
@@ -25,18 +27,23 @@ const CreateIssue = () => {
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState<IssueStatus>("open");
   const [priority, setPriority] = useState<IssuePriority>("medium");
+  const [assigneeId, setAssigneeId] = useState<string>("");
+  const [users, setUsers] = useState<User[]>([]);
 
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    usersApi.listUsers().then(setUsers).catch(() => {});
+  }, []);
+
   const validate = (): FieldErrors => {
     const next: FieldErrors = {};
     const trimmed = title.trim();
     if (!trimmed) next.title = "Title is required.";
-    else if (trimmed.length > 200) {
+    else if (trimmed.length > 200)
       next.title = "Title must be 200 characters or fewer.";
-    }
     return next;
   };
 
@@ -64,6 +71,7 @@ const CreateIssue = () => {
       description: description.trim() ? description : null,
       status,
       priority,
+      assignee_id: assigneeId || null,
     };
 
     setSubmitting(true);
@@ -190,6 +198,27 @@ const CreateIssue = () => {
                   ))}
                 </select>
               </div>
+            </div>
+
+            <div className="issues-field">
+              <label htmlFor="new-assignee">Assignee</label>
+              <select
+                id="new-assignee"
+                className="issues-select"
+                value={assigneeId}
+                onChange={(e) => setAssigneeId(e.target.value)}
+                disabled={submitting}
+              >
+                <option value="">Unassigned</option>
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.username} ({u.email})
+                  </option>
+                ))}
+              </select>
+              <span className="issues-field-hint">
+                Choose a team member to own this issue.
+              </span>
             </div>
 
             <div className="issues-form-actions">

@@ -113,17 +113,6 @@ body {
   min-width: 0;
 }
 
-.appBoot {
-  min-height: 100svh;
-  display: grid;
-  place-items: center;
-  font-family: var(--mono);
-  font-size: 14px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-h);
-}
-
 @media (max-width: 860px) {
   .appShell {
     grid-template-columns: 1fr;
@@ -247,29 +236,10 @@ body {
   margin-top: auto;
   padding: 10px 10px 12px;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   font-family: var(--mono);
   font-size: 13px;
-}
-
-.snav__identity {
-  width: 100%;
-  display: grid;
-  gap: 2px;
-  margin-bottom: 4px;
-}
-
-.snav__identityName {
-  font-size: 13px;
-  color: var(--text-h);
-}
-
-.snav__identityEmail {
-  font-size: 11px;
-  opacity: 0.7;
-  word-break: break-word;
 }
 
 .snav__metaLink {
@@ -336,12 +306,86 @@ body {
   color: var(--text-h);
 }
 
+.snav__metaMuted {
+  font-family: var(--mono);
+  font-size: 13px;
+  opacity: 0.65;
+}
+
 .snav__sep {
   opacity: 0.5;
 }
 
+body {
+  margin: 0;
+}
+
 a {
   color: inherit;
+}
+
+.simpleAuth {
+  max-width: 520px;
+  margin: 40px auto;
+  padding: 18px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: var(--shadow);
+}
+
+.simpleAuth__title {
+  margin: 0 0 12px;
+}
+
+.simpleAuth__form {
+  display: grid;
+  gap: 12px;
+}
+
+.simpleAuth__label {
+  display: grid;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text-h);
+  opacity: 0.9;
+}
+
+.simpleAuth__input {
+  font: 16px/1.2 var(--sans);
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--text-h);
+}
+
+.simpleAuth__error {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: #8b2c2c;
+  background: rgba(210, 70, 70, 0.10);
+  border: 1px solid rgba(210, 70, 70, 0.25);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.simpleAuth__button {
+  font-family: var(--mono);
+  font-size: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--accent-border);
+  background: rgba(26, 127, 107, 0.14);
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.simpleAuth__button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 @keyframes dashFadeUp {
@@ -686,11 +730,6 @@ a {
   word-break: break-word;
 }
 
-.issueEmpty {
-  display: grid;
-  gap: 16px;
-}
-
 @media (max-width: 720px) {
   .profile__row {
     grid-template-columns: 1fr;
@@ -708,24 +747,20 @@ h1 {
   font-size: 56px;
   letter-spacing: -1.68px;
   margin: 32px 0;
-
   @media (max-width: 1024px) {
     font-size: 36px;
     margin: 20px 0;
   }
 }
-
 h2 {
   font-size: 24px;
   line-height: 118%;
   letter-spacing: -0.24px;
   margin: 0 0 8px;
-
   @media (max-width: 1024px) {
     font-size: 20px;
   }
 }
-
 p {
   margin: 0;
 }
