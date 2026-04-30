@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import * as issuesApi from "../api/issues";
-import * as usersApi from "../api/users";
-import type { IssueCreateRequest, IssuePriority, IssueStatus, User } from "../types/api";
+import { useCreateIssue, useUsers } from "../hooks/useDataQueries";
+import type { IssueCreateRequest, IssuePriority, IssueStatus } from "../types/api";
 import { extractErrorMessage } from "../utils/errors";
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, priorityLabel, statusLabel } from "../utils/issueEnums";
 
@@ -17,13 +16,12 @@ const CreateIssue = () => {
   const [status, setStatus] = useState<IssueStatus>("open");
   const [priority, setPriority] = useState<IssuePriority>("medium");
   const [assigneeId, setAssigneeId] = useState<string>("");
-  const [users, setUsers] = useState<User[]>([]);
+
+  const { data: users = [] } = useUsers();
+  const createMut = useCreateIssue();
 
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => { usersApi.listUsers().then(setUsers).catch(() => {}); }, []);
 
   const validate = (): FieldErrors => {
     const next: FieldErrors = {};
@@ -53,12 +51,10 @@ const CreateIssue = () => {
       assignee_id: assigneeId || "",
     };
 
-    setSubmitting(true);
     try {
-      const created = await issuesApi.createIssue(payload);
+      const created = await createMut.mutateAsync(payload);
       navigate(`/issues/${created.id}`, { replace: true });
     } catch (err) { setFormError(extractErrorMessage(err, "Could not create issue.")); }
-    finally { setSubmitting(false); }
   };
 
   return (
@@ -82,7 +78,7 @@ const CreateIssue = () => {
               <input
                 id="new-title" className="input" type="text" value={title}
                 onChange={(e) => setTitle(e.target.value)} maxLength={200}
-                aria-invalid={Boolean(errors.title)} disabled={submitting} required autoFocus
+                aria-invalid={Boolean(errors.title)} disabled={createMut.isPending} required autoFocus
                 placeholder="Brief, specific summary"
               />
               {errors.title ? (
@@ -96,7 +92,7 @@ const CreateIssue = () => {
               <label className="field__label" htmlFor="new-description">Description</label>
               <textarea
                 id="new-description" className="textarea" value={description}
-                onChange={(e) => setDescription(e.target.value)} disabled={submitting}
+                onChange={(e) => setDescription(e.target.value)} disabled={createMut.isPending}
                 placeholder="Describe the bug, expected behavior, or relevant context..."
               />
             </div>
@@ -104,13 +100,13 @@ const CreateIssue = () => {
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
               <div className="field">
                 <label className="field__label" htmlFor="new-status">Status</label>
-                <select id="new-status" className="select" value={status} onChange={(e) => setStatus(e.target.value as IssueStatus)} disabled={submitting}>
+                <select id="new-status" className="select" value={status} onChange={(e) => setStatus(e.target.value as IssueStatus)} disabled={createMut.isPending}>
                   {ISSUE_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
                 </select>
               </div>
               <div className="field">
                 <label className="field__label" htmlFor="new-priority">Priority</label>
-                <select id="new-priority" className="select" value={priority} onChange={(e) => setPriority(e.target.value as IssuePriority)} disabled={submitting}>
+                <select id="new-priority" className="select" value={priority} onChange={(e) => setPriority(e.target.value as IssuePriority)} disabled={createMut.isPending}>
                   {ISSUE_PRIORITIES.map((p) => <option key={p} value={p}>{priorityLabel(p)}</option>)}
                 </select>
               </div>
@@ -118,7 +114,7 @@ const CreateIssue = () => {
 
             <div className="field">
               <label className="field__label" htmlFor="new-assignee">Assignee</label>
-              <select id="new-assignee" className="select" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} disabled={submitting}>
+              <select id="new-assignee" className="select" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} disabled={createMut.isPending}>
                 <option value="">Unassigned</option>
                 {users.map((u) => <option key={u.id} value={u.id}>{u.username} ({u.email})</option>)}
               </select>
@@ -126,8 +122,8 @@ const CreateIssue = () => {
             </div>
 
             <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
-              <button type="submit" className="btn btn--primary btn--lg" disabled={submitting}>
-                {submitting ? "Creating..." : "Create issue"}
+              <button type="submit" className="btn btn--primary btn--lg" disabled={createMut.isPending}>
+                {createMut.isPending ? "Creating..." : "Create issue"}
               </button>
               <Link to="/issues" className="btn btn--secondary btn--lg">Cancel</Link>
             </div>

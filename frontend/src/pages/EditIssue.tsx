@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import * as issuesApi from "../api/issues";
-import * as usersApi from "../api/users";
-import type { IssuePriority, IssueStatus, IssueUpdateRequest, User } from "../types/api";
+import { useIssue, useUpdateIssue, useUsers } from "../hooks/useDataQueries";
+import type { IssuePriority, IssueStatus, IssueUpdateRequest } from "../types/api";
 import { extractErrorMessage, extractStatusTransitionError } from "../utils/errors";
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, priorityLabel, statusLabel } from "../utils/issueEnums";
 
@@ -31,38 +30,26 @@ const EditIssue = () => {
   const { id } = useParams<{ id: string }>();
   const issueId = Number(id);
   const navigate = useNavigate();
+  const invalidId = !Number.isFinite(issueId);
+
+  const { data: issueData, isLoading: loading, error: loadError } = useIssue(invalidId ? null : issueId);
+  const { data: users = [] } = useUsers();
+  const updateMut = useUpdateIssue();
 
   const [baseline, setBaseline] = useState<FormState | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
-  const [users, setUsers] = useState<User[]>([]);
-
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
-  const invalidId = !Number.isFinite(issueId);
-
-  useEffect(() => { usersApi.listUsers().then(setUsers).catch(() => {}); }, []);
-
+  // Populate form once issue loads
   useEffect(() => {
-    if (invalidId) return;
-    let cancelled = false;
-    setLoading(true); setLoadError(null);
-    issuesApi.getIssue(issueId)
-      .then((issue) => {
-        if (cancelled) return;
-        const state: FormState = { title: issue.title, description: issue.description ?? "", status: issue.status, priority: issue.priority, assignee_id: issue.assignee_id ?? "" };
-        setBaseline(state); setForm(state);
-      })
-      .catch((err) => { if (!cancelled) setLoadError(extractErrorMessage(err, "Failed to load issue.")); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [issueId, invalidId]);
+    if (!issueData) return;
+    const state: FormState = { title: issueData.title, description: issueData.description ?? "", status: issueData.status, priority: issueData.priority, assignee_id: issueData.assignee_id ?? "" };
+    setBaseline(state); setForm(state);
+  }, [issueData]);
 
   const diff = useMemo(() => {
     if (!baseline || !form) return {} as IssueUpdateRequest;
@@ -95,17 +82,16 @@ const EditIssue = () => {
     if (Object.keys(fieldErrors).length > 0) return;
     if (Object.keys(diff).length === 0) { setInfo("No changes to save."); return; }
 
-    setSubmitting(true);
     try {
       const payload: IssueUpdateRequest = { ...diff, ...(diff.title !== undefined ? { title: diff.title?.trim() } : {}) };
-      await issuesApi.updateIssue(issueId, payload);
+      await updateMut.mutateAsync({ id: issueId, data: payload });
       navigate(`/issues/${issueId}`, { replace: true });
     } catch (err) {
       const transition = extractStatusTransitionError(err);
       if (transition) {
         setStatusError(`Cannot move from ${statusLabel(transition.from as IssueStatus)} to ${statusLabel(transition.to as IssueStatus)}. Allowed: ${transition.allowed.map((a) => statusLabel(a as IssueStatus)).join(", ")}.`);
       } else { setFormError(extractErrorMessage(err, "Could not save issue.")); }
-    } finally { setSubmitting(false); }
+    }
   };
 
   if (invalidId) {
@@ -124,7 +110,7 @@ const EditIssue = () => {
   if (loadError || !form) {
     return (
       <div className="page">
-        <div className="alert alert--error" role="alert">{loadError ?? "Issue not found."}</div>
+        <div className="alert alert--error" role="alert">{loadError ? "Failed to load issue." : "Issue not found."}</div>
         <Link to="/issues" className="btn btn--ghost" style={{ marginTop: 12 }}>Back to issues</Link>
       </div>
     );
@@ -152,7 +138,7 @@ const EditIssue = () => {
               <input
                 id="edit-title" className="input" type="text"
                 value={form.title} onChange={(e) => setForm((f) => (f ? { ...f, title: e.target.value } : f))}
-                maxLength={200} aria-invalid={Boolean(errors.title)} disabled={submitting} required
+                maxLength={200} aria-invalid={Boolean(errors.title)} disabled={updateMut.isPending} required
               />
               {errors.title ? <span className="field__error">{errors.title}</span> : <span className="field__hint">This title drives every list and detail view.</span>}
             </div>
@@ -162,7 +148,7 @@ const EditIssue = () => {
               <textarea
                 id="edit-description" className="textarea"
                 value={form.description} onChange={(e) => setForm((f) => (f ? { ...f, description: e.target.value } : f))}
-                disabled={submitting} placeholder="Add context, troubleshooting notes, or acceptance details..."
+                disabled={updateMut.isPending} placeholder="Add context, troubleshooting notes, or acceptance details..."
               />
             </div>
 
@@ -172,7 +158,7 @@ const EditIssue = () => {
                 <select
                   id="edit-status" className="select" value={form.status}
                   onChange={(e) => setForm((f) => f ? { ...f, status: e.target.value as IssueStatus } : f)}
-                  disabled={submitting} aria-invalid={Boolean(statusError)}
+                  disabled={updateMut.isPending} aria-invalid={Boolean(statusError)}
                 >
                   {ISSUE_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
                 </select>
@@ -183,7 +169,7 @@ const EditIssue = () => {
                 <select
                   id="edit-priority" className="select" value={form.priority}
                   onChange={(e) => setForm((f) => f ? { ...f, priority: e.target.value as IssuePriority } : f)}
-                  disabled={submitting}
+                  disabled={updateMut.isPending}
                 >
                   {ISSUE_PRIORITIES.map((p) => <option key={p} value={p}>{priorityLabel(p)}</option>)}
                 </select>
@@ -195,7 +181,7 @@ const EditIssue = () => {
               <select
                 id="edit-assignee" className="select" value={form.assignee_id}
                 onChange={(e) => setForm((f) => f ? { ...f, assignee_id: e.target.value } : f)}
-                disabled={submitting}
+                disabled={updateMut.isPending}
               >
                 <option value="">Unassigned</option>
                 {users.map((u) => <option key={u.id} value={u.id}>{u.username} ({u.email})</option>)}
@@ -204,8 +190,8 @@ const EditIssue = () => {
             </div>
 
             <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
-              <button type="submit" className="btn btn--primary btn--lg" disabled={submitting}>
-                {submitting ? "Saving..." : "Save changes"}
+              <button type="submit" className="btn btn--primary btn--lg" disabled={updateMut.isPending}>
+                {updateMut.isPending ? "Saving..." : "Save changes"}
               </button>
               <Link to={`/issues/${issueId}`} className="btn btn--secondary btn--lg">Cancel</Link>
             </div>

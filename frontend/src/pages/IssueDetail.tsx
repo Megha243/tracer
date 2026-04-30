@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import * as commentsApi from "../api/comments";
-import * as issuesApi from "../api/issues";
-import type { Comment, Issue } from "../types/api";
+import { useIssue, useComments, useCreateComment, useDeleteIssue } from "../hooks/useDataQueries";
+import type { Comment } from "../types/api";
 import { extractErrorMessage } from "../utils/errors";
 import { priorityLabel, statusLabel } from "../utils/issueEnums";
 
@@ -18,28 +17,15 @@ const IssueDetail = () => {
   const issueId = Number(id);
   const navigate = useNavigate();
 
-  const [issue, setIssue] = useState<Issue | null>(null);
-  const [comments, setComments] = useState<Comment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const invalidId = !Number.isFinite(issueId);
+  const { data: issue, isLoading: loading, error: loadError } = useIssue(invalidId ? null : issueId);
+  const { data: comments = [] } = useComments(invalidId ? null : issueId);
+  const createCommentMut = useCreateComment(issueId);
+  const deleteIssueMut = useDeleteIssue();
 
   const [commentBody, setCommentBody] = useState("");
   const [commentError, setCommentError] = useState<string | null>(null);
-  const [postingComment, setPostingComment] = useState(false);
   const [deleting, setDeleting] = useState(false);
-
-  const invalidId = !Number.isFinite(issueId);
-
-  useEffect(() => {
-    if (invalidId) return;
-    let cancelled = false;
-    setLoading(true); setError(null);
-    Promise.all([issuesApi.getIssue(issueId), commentsApi.listComments(issueId)])
-      .then(([fetchedIssue, fetchedComments]) => { if (!cancelled) { setIssue(fetchedIssue); setComments(fetchedComments); } })
-      .catch((err) => { if (!cancelled) setError(extractErrorMessage(err, "Failed to load issue.")); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [issueId, invalidId]);
 
   const timelineItems = useMemo(() => {
     if (!issue) return [];
@@ -56,21 +42,19 @@ const IssueDetail = () => {
     event.preventDefault();
     const trimmed = commentBody.trim();
     if (!trimmed) { setCommentError("Comment cannot be empty."); return; }
-    setCommentError(null); setPostingComment(true);
+    setCommentError(null);
     try {
-      const created = await commentsApi.createComment(issueId, { body: trimmed });
-      setComments((prev) => [created, ...prev]);
+      await createCommentMut.mutateAsync({ body: trimmed });
       setCommentBody("");
     } catch (err) { setCommentError(extractErrorMessage(err, "Could not post comment.")); }
-    finally { setPostingComment(false); }
   };
 
   const onDelete = async () => {
     if (!issue) return;
     if (!window.confirm(`Delete issue "${issue.title}"? This cannot be undone.`)) return;
     setDeleting(true);
-    try { await issuesApi.deleteIssue(issue.id); navigate("/issues", { replace: true }); }
-    catch (err) { setError(extractErrorMessage(err, "Could not delete issue.")); setDeleting(false); }
+    try { await deleteIssueMut.mutateAsync(issue.id); navigate("/issues", { replace: true }); }
+    catch { setDeleting(false); }
   };
 
   if (invalidId) {
@@ -86,10 +70,10 @@ const IssueDetail = () => {
     return <div className="page"><p style={{ fontSize: 13, color: "var(--c-text-muted)" }}>Loading...</p></div>;
   }
 
-  if (error || !issue) {
+  if (loadError || !issue) {
     return (
       <div className="page">
-        <div className="alert alert--error" role="alert">{error ?? "Issue not found."}</div>
+        <div className="alert alert--error" role="alert">Issue not found.</div>
         <Link to="/issues" className="btn btn--ghost" style={{ marginTop: 12 }}>Back to issues</Link>
       </div>
     );
@@ -137,7 +121,7 @@ const IssueDetail = () => {
               <p style={{ fontSize: 13, color: "var(--c-text-muted)" }}>No comments yet.</p>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
-                {comments.map((c) => (
+                {comments.map((c: Comment) => (
                   <div key={c.id} className="comment">
                     <div className="comment__head">
                       <span className="comment__author">{c.author_name ?? c.author_id ?? "unknown"}</span>
@@ -158,14 +142,14 @@ const IssueDetail = () => {
                   value={commentBody}
                   onChange={(e) => setCommentBody(e.target.value)}
                   placeholder="Share progress, blockers, or next steps..."
-                  disabled={postingComment}
+                  disabled={createCommentMut.isPending}
                   rows={3}
                 />
                 {commentError && <span className="field__error">{commentError}</span>}
               </div>
               <div>
-                <button type="submit" className="btn btn--primary btn--sm" disabled={postingComment}>
-                  {postingComment ? "Posting..." : "Post comment"}
+                <button type="submit" className="btn btn--primary btn--sm" disabled={createCommentMut.isPending}>
+                  {createCommentMut.isPending ? "Posting..." : "Post comment"}
                 </button>
               </div>
             </form>

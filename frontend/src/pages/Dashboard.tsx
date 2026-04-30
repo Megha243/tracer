@@ -1,10 +1,8 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useState, useRef, useMemo, useCallback, memo } from "react";
 import { Link } from "react-router-dom";
-import {
-  listProjects, listProjectIssues, updateProjectIssue,
-  createProjectIssue, deleteProjectIssue,
-} from "../api/projects";
-import type { Project } from "../types/project";
+import { List } from "react-window";
+
+import { useProjects, useProjectIssues, useCreateProjectIssue, useUpdateProjectIssueOptimistic, useDeleteProjectIssue } from "../hooks/useProjectQueries";
 import type { Issue, IssueCreateRequest, IssueUpdateRequest } from "../types/api";
 import IssueDrawer from "../components/projects/IssueDrawer";
 import IssueComments from "../components/projects/IssueComments";
@@ -20,13 +18,28 @@ const STATUS_TABS: { key: StatusTab; label: string }[] = [
 const statusLabel = (s: string) => s === "in_progress" ? "In progress" : s.charAt(0).toUpperCase() + s.slice(1);
 const priorityLabel = (p: string) => p.charAt(0).toUpperCase() + p.slice(1);
 
+const CARD_HEIGHT = 76;
+
+// Virtualized column card renderer
+const CardRow = memo(({ index, style, data }: { index: number; style: React.CSSProperties; data: { items: Issue[]; onView: (i: Issue) => void; onDragStart: (id: number) => void; onDragEnd: () => void } }) => {
+  const issue = data.items[index];
+  return (
+    <div style={{ ...style, padding: "0 0 6px" }}>
+      <div className="board__card" draggable onDragStart={() => data.onDragStart(issue.id)} onDragEnd={data.onDragEnd} onClick={() => data.onView(issue)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") data.onView(issue); }}>
+        <div className="board__card-title">{issue.title}</div>
+        <div className="board__card-meta">
+          <span className={`badge badge--${issue.priority}`}>{priorityLabel(issue.priority)}</span>
+          {issue.assignee_name && <span>{issue.assignee_name}</span>}
+          <span style={{ marginLeft: "auto" }}>#{issue.id}</span>
+        </div>
+      </div>
+    </div>
+  );
+});
+
 const Dashboard = () => {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: projects = [], isLoading: loading, error } = useProjects();
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [issues, setIssues] = useState<Issue[]>([]);
-  const [issuesLoading, setIssuesLoading] = useState(false);
   const [statusTab, setStatusTab] = useState<StatusTab>("all");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMode, setDrawerMode] = useState<"create" | "edit">("create");
@@ -35,56 +48,32 @@ const Dashboard = () => {
   const dragItemId = useRef<number | null>(null);
   const [dragOverCol, setDragOverCol] = useState<Issue["status"] | null>(null);
 
-  const loadProjects = useCallback(async () => {
-    setLoading(true); setError(null);
-    try {
-      const data = await listProjects();
-      setProjects(data);
-      if (data.length > 0) setSelectedId((prev) => prev ?? data[0].id);
-    } catch { setError("Could not load projects."); }
-    setLoading(false);
-  }, []);
+  // Auto-select first project
+  const activeId = selectedId ?? (projects.length > 0 ? projects[0].id : null);
+  const selectedProject = projects.find((p) => p.id === activeId) ?? null;
 
-  useEffect(() => { void loadProjects(); }, [loadProjects]);
+  const { data: issues = [], isLoading: issuesLoading } = useProjectIssues(activeId);
 
-  const loadIssues = useCallback(async (projectId: number) => {
-    setIssuesLoading(true);
-    try { setIssues(await listProjectIssues(projectId)); } catch { setIssues([]); }
-    setIssuesLoading(false);
-  }, []);
+  const createMut = useCreateProjectIssue(activeId);
+  const updateMut = useUpdateProjectIssueOptimistic(activeId);
+  const deleteMut = useDeleteProjectIssue(activeId);
 
-  useEffect(() => {
-    if (selectedId != null) void loadIssues(selectedId);
-    else setIssues([]);
-  }, [selectedId, loadIssues]);
-
-  const selectedProject = projects.find((p) => p.id === selectedId) ?? null;
-
-  const handleStatusChange = useCallback(async (issueId: number, newStatus: Issue["status"]) => {
-    if (selectedId == null) return;
-    setIssues((prev) => prev.map((i) => (i.id === issueId ? { ...i, status: newStatus } : i)));
-    try { await updateProjectIssue(selectedId, issueId, { status: newStatus }); }
-    catch { await loadIssues(selectedId); }
-  }, [selectedId, loadIssues]);
+  const handleStatusChange = useCallback((issueId: number, newStatus: Issue["status"]) => {
+    updateMut.mutate({ issueId, data: { status: newStatus } });
+  }, [updateMut]);
 
   const handleCreateIssue = async (data: IssueCreateRequest) => {
-    if (selectedId == null) return;
-    await createProjectIssue(selectedId, data);
-    await loadIssues(selectedId);
+    await createMut.mutateAsync(data);
     setDrawerOpen(false);
   };
 
   const handleUpdateIssue = async (issueId: number, data: IssueUpdateRequest) => {
-    if (selectedId == null) return;
-    await updateProjectIssue(selectedId, issueId, data);
-    await loadIssues(selectedId);
+    await updateMut.mutateAsync({ issueId, data });
     setDrawerOpen(false); setEditingIssue(null);
   };
 
-  const handleDeleteIssue = async (issueId: number) => {
-    if (selectedId == null) return;
-    await deleteProjectIssue(selectedId, issueId);
-    await loadIssues(selectedId);
+  const handleDeleteIssue = (issueId: number) => {
+    deleteMut.mutate(issueId);
     setViewingIssue(null);
   };
 
@@ -99,7 +88,7 @@ const Dashboard = () => {
     if (id === null) return;
     const issue = issues.find((i) => i.id === id);
     if (!issue || issue.status === col) return;
-    void handleStatusChange(id, col);
+    handleStatusChange(id, col);
   };
   const onDragEnd = () => { dragItemId.current = null; setDragOverCol(null); };
 
@@ -107,11 +96,11 @@ const Dashboard = () => {
     { key: "open", label: "To Do" }, { key: "in_progress", label: "Ongoing" }, { key: "closed", label: "Done" },
   ];
   const boardColumns = statusTab === "all" ? allCols : allCols.filter((c) => c.key === statusTab);
-  const grouped = boardColumns.map((col) => ({ ...col, items: issues.filter((i) => i.status === col.key) }));
+  const grouped = useMemo(() => boardColumns.map((col) => ({ ...col, items: issues.filter((i) => i.status === col.key) })), [boardColumns, issues]);
 
   return (
     <div className="home">
-      {error && <div className="alert alert--error" style={{ margin: "12px 16px 0" }}>{error}</div>}
+      {error && <div className="alert alert--error" style={{ margin: "12px 16px 0" }}>Could not load projects.</div>}
 
       <div className="home__layout">
         <aside className="home__sidebar">
@@ -130,7 +119,7 @@ const Dashboard = () => {
             {loading && <p className="home__muted">Loading...</p>}
             {!loading && projects.length === 0 && <p className="home__muted">No projects yet.</p>}
             {projects.map((p) => (
-              <button key={p.id} type="button" className={`home__project-item${selectedId === p.id ? " home__project-item--active" : ""}`} onClick={() => { setSelectedId(p.id); setViewingIssue(null); }}>
+              <button key={p.id} type="button" className={`home__project-item${activeId === p.id ? " home__project-item--active" : ""}`} onClick={() => { setSelectedId(p.id); setViewingIssue(null); }}>
                 {p.title}
               </button>
             ))}
@@ -160,7 +149,7 @@ const Dashboard = () => {
                   <h2 style={{ fontSize: 16 }}>{viewingIssue.title}</h2>
                   <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
                     <button type="button" className="btn btn--secondary btn--sm" onClick={() => openEditDrawer(viewingIssue)}>Edit</button>
-                    <button type="button" className="btn btn--danger btn--sm" onClick={() => void handleDeleteIssue(viewingIssue.id)}>Delete</button>
+                    <button type="button" className="btn btn--danger btn--sm" onClick={() => handleDeleteIssue(viewingIssue.id)}>Delete</button>
                   </div>
                 </div>
                 <div className="detail-grid" style={{ marginBottom: 16 }}>
@@ -201,16 +190,28 @@ const Dashboard = () => {
                       </div>
                       {col.items.length === 0 ? (
                         <div className="board__empty">{dragOverCol === col.key ? "Drop here" : "No issues"}</div>
-                      ) : col.items.map((issue) => (
-                        <div key={issue.id} className="board__card" draggable onDragStart={() => onDragStart(issue.id)} onDragEnd={onDragEnd} onClick={() => setViewingIssue(issue)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") setViewingIssue(issue); }}>
-                          <div className="board__card-title">{issue.title}</div>
-                          <div className="board__card-meta">
-                            <span className={`badge badge--${issue.priority}`}>{priorityLabel(issue.priority)}</span>
-                            {issue.assignee_name && <span>{issue.assignee_name}</span>}
-                            <span style={{ marginLeft: "auto" }}>#{issue.id}</span>
+                      ) : col.items.length > 20 ? (
+                        <List
+                          height={Math.min(col.items.length * CARD_HEIGHT, 500)}
+                          width="100%"
+                          itemCount={col.items.length}
+                          itemSize={CARD_HEIGHT}
+                          itemData={{ items: col.items, onView: setViewingIssue, onDragStart, onDragEnd }}
+                        >
+                          {CardRow}
+                        </List>
+                      ) : (
+                        col.items.map((issue) => (
+                          <div key={issue.id} className="board__card" draggable onDragStart={() => onDragStart(issue.id)} onDragEnd={onDragEnd} onClick={() => setViewingIssue(issue)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") setViewingIssue(issue); }}>
+                            <div className="board__card-title">{issue.title}</div>
+                            <div className="board__card-meta">
+                              <span className={`badge badge--${issue.priority}`}>{priorityLabel(issue.priority)}</span>
+                              {issue.assignee_name && <span>{issue.assignee_name}</span>}
+                              <span style={{ marginLeft: "auto" }}>#{issue.id}</span>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        ))
+                      )}
                       <button type="button" className="board__add-btn" onClick={openCreateDrawer}>+ Add</button>
                     </div>
                   ))}
