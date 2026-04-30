@@ -72,10 +72,10 @@ class InvitationRepository:
         await self.db.commit()
 
     async def accept(self, *, invitation: ProjectInvitation, user_id: UUID) -> None:
-        from datetime import datetime, timezone
+        from datetime import UTC, datetime
 
         invitation.status = InvitationStatus.ACCEPTED.value
         invitation.invitee_id = user_id
-        invitation.resolved_at = datetime.now(timezone.utc)
+        invitation.resolved_at = datetime.now(UTC)
         await self.db.commit()
         await self.db.refresh(invitation)
