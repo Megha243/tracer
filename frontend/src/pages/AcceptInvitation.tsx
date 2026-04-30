@@ -26,70 +26,37 @@ const AcceptInvitation = () => {
       })
       .catch((err: unknown) => {
         setStatus("error");
-        const detail =
-          (err as { response?: { data?: { detail?: string } } })?.response?.data
-            ?.detail ?? "Failed to accept invitation. The link may be expired or revoked.";
+        const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? "Failed to accept invitation. The link may be expired or revoked.";
         setMessage(detail);
       });
   }, [token]);
 
   return (
-    <div
-      style={{
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-        minHeight: "60vh",
-        padding: 24,
-      }}
-    >
-      <div
-        style={{
-          maxWidth: 480,
-          width: "100%",
-          background: "var(--card-bg, #fff)",
-          borderRadius: 12,
-          padding: 32,
-          boxShadow: "0 2px 12px rgba(0,0,0,0.08)",
-          textAlign: "center",
-        }}
-      >
+    <div className="auth">
+      <div className="auth__card" style={{ textAlign: "center" }}>
         {status === "loading" && (
           <>
-            <h2 style={{ marginBottom: 12 }}>Accepting Invitation...</h2>
-            <p style={{ color: "var(--text-soft)" }}>Please wait.</p>
+            <h2 className="auth__title">Accepting Invitation...</h2>
+            <p className="auth__subtitle">Please wait.</p>
+            <div style={{ display: "flex", justifyContent: "center", marginTop: 16 }}>
+              <span className="auth__spinner" style={{ width: 24, height: 24, borderWidth: 3, borderColor: "var(--c-border-strong)", borderTopColor: "var(--c-primary)" }} />
+            </div>
           </>
         )}
         {status === "success" && (
           <>
-            <h2 style={{ marginBottom: 12, color: "var(--success-text, #155724)" }}>
-              ✓ Invitation Accepted
-            </h2>
-            <p style={{ marginBottom: 20 }}>{message}</p>
+            <h2 className="auth__title" style={{ color: "var(--c-success)" }}>Invitation Accepted</h2>
+            <p style={{ marginBottom: 20, color: "var(--c-text)" }}>{message}</p>
             {projectId && (
-              <button
-                type="button"
-                className="proj-btn"
-                onClick={() => navigate(`/projects/${projectId}`)}
-              >
-                Go to Project
-              </button>
+              <button type="button" className="btn btn--primary" onClick={() => navigate(`/projects/${projectId}`)}>Go to Project</button>
             )}
           </>
         )}
         {status === "error" && (
           <>
-            <h2 style={{ marginBottom: 12, color: "var(--danger, #dc3545)" }}>
-              Invitation Failed
-            </h2>
-            <p style={{ marginBottom: 20 }}>{message}</p>
-            <button
-              type="button"
-              className="proj-btn"
-              onClick={() => navigate("/")}
-            >
-              Go to Dashboard
-            </button>
+            <h2 className="auth__title" style={{ color: "var(--c-danger)" }}>Invitation Failed</h2>
+            <p style={{ marginBottom: 20, color: "var(--c-text)" }}>{message}</p>
+            <button type="button" className="btn btn--primary" onClick={() => navigate("/")}>Go to Dashboard</button>
           </>
         )}
       </div>

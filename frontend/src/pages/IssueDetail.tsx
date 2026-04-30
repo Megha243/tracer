@@ -6,18 +6,11 @@ import * as issuesApi from "../api/issues";
 import type { Comment, Issue } from "../types/api";
 import { extractErrorMessage } from "../utils/errors";
 import { priorityLabel, statusLabel } from "../utils/issueEnums";
-import "./issues.css";
 
 const formatDateTime = (iso: string): string => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return d.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 };
 
 const IssueDetail = () => {
@@ -33,7 +26,6 @@ const IssueDetail = () => {
   const [commentBody, setCommentBody] = useState("");
   const [commentError, setCommentError] = useState<string | null>(null);
   const [postingComment, setPostingComment] = useState(false);
-
   const [deleting, setDeleting] = useState(false);
 
   const invalidId = !Number.isFinite(issueId);
@@ -41,37 +33,19 @@ const IssueDetail = () => {
   useEffect(() => {
     if (invalidId) return;
     let cancelled = false;
-    setLoading(true);
-    setError(null);
-
-    Promise.all([
-      issuesApi.getIssue(issueId),
-      commentsApi.listComments(issueId),
-    ])
-      .then(([fetchedIssue, fetchedComments]) => {
-        if (cancelled) return;
-        setIssue(fetchedIssue);
-        setComments(fetchedComments);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(extractErrorMessage(err, "Failed to load issue."));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
+    setLoading(true); setError(null);
+    Promise.all([issuesApi.getIssue(issueId), commentsApi.listComments(issueId)])
+      .then(([fetchedIssue, fetchedComments]) => { if (!cancelled) { setIssue(fetchedIssue); setComments(fetchedComments); } })
+      .catch((err) => { if (!cancelled) setError(extractErrorMessage(err, "Failed to load issue.")); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, [issueId, invalidId]);
 
   const timelineItems = useMemo(() => {
     if (!issue) return [];
-
     return [
       { label: "Created", value: formatDateTime(issue.created_at) },
-      { label: "Last updated", value: formatDateTime(issue.updated_at) },
+      { label: "Updated", value: formatDateTime(issue.updated_at) },
       { label: "Reporter", value: issue.creator_name ?? issue.created_by },
       { label: "Assignee", value: issue.assignee_name ?? "Unassigned" },
       { label: "Comments", value: String(comments.length) },
@@ -81,227 +55,147 @@ const IssueDetail = () => {
   const onPostComment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = commentBody.trim();
-    if (!trimmed) {
-      setCommentError("Comment cannot be empty.");
-      return;
-    }
-    setCommentError(null);
-    setPostingComment(true);
+    if (!trimmed) { setCommentError("Comment cannot be empty."); return; }
+    setCommentError(null); setPostingComment(true);
     try {
-      const created = await commentsApi.createComment(issueId, {
-        body: trimmed,
-      });
+      const created = await commentsApi.createComment(issueId, { body: trimmed });
       setComments((prev) => [created, ...prev]);
       setCommentBody("");
-    } catch (err) {
-      setCommentError(extractErrorMessage(err, "Could not post comment."));
-    } finally {
-      setPostingComment(false);
-    }
+    } catch (err) { setCommentError(extractErrorMessage(err, "Could not post comment.")); }
+    finally { setPostingComment(false); }
   };
 
   const onDelete = async () => {
     if (!issue) return;
-    const confirmed = window.confirm(
-      `Delete issue "${issue.title}"? This cannot be undone.`,
-    );
-    if (!confirmed) return;
+    if (!window.confirm(`Delete issue "${issue.title}"? This cannot be undone.`)) return;
     setDeleting(true);
-    try {
-      await issuesApi.deleteIssue(issue.id);
-      navigate("/issues", { replace: true });
-    } catch (err) {
-      setError(extractErrorMessage(err, "Could not delete issue."));
-      setDeleting(false);
-    }
+    try { await issuesApi.deleteIssue(issue.id); navigate("/issues", { replace: true }); }
+    catch (err) { setError(extractErrorMessage(err, "Could not delete issue.")); setDeleting(false); }
   };
 
   if (invalidId) {
     return (
-      <main className="issues-page">
-        <div className="issues-alert" role="alert">
-          Invalid issue id.
-        </div>
-        <Link to="/issues" className="issues-button issues-button--ghost">
-          Back to issues
-        </Link>
-      </main>
+      <div className="page">
+        <div className="alert alert--error" role="alert">Invalid issue id.</div>
+        <Link to="/issues" className="btn btn--ghost" style={{ marginTop: 12 }}>Back to issues</Link>
+      </div>
     );
   }
 
   if (loading) {
-    return (
-      <main className="issues-page">
-        <div className="issues-info">Loading...</div>
-      </main>
-    );
+    return <div className="page"><p style={{ fontSize: 13, color: "var(--c-text-muted)" }}>Loading...</p></div>;
   }
 
   if (error || !issue) {
     return (
-      <main className="issues-page">
-        <div className="issues-alert" role="alert">
-          {error ?? "Issue not found."}
-        </div>
-        <Link to="/issues" className="issues-button issues-button--ghost">
-          Back to issues
-        </Link>
-      </main>
+      <div className="page">
+        <div className="alert alert--error" role="alert">{error ?? "Issue not found."}</div>
+        <Link to="/issues" className="btn btn--ghost" style={{ marginTop: 12 }}>Back to issues</Link>
+      </div>
     );
   }
 
   return (
-    <main className="issues-page">
-      <section className="issues-panel issues-detail-shell">
-        <div className="issues-detail-hero">
-          <div className="issues-detail-copy">
-            <p className="issues-kicker">Issue detail</p>
-            <h1 className="issues-title issues-title--detail">{issue.title}</h1>
-            <p className="issues-subtitle">
-              Keep the team aligned with a live record of status, priority, and
-              the latest discussion.
-            </p>
-            <div className="issues-detail-meta issues-detail-meta--hero">
-              <span className={`issues-badge issues-badge--status-${issue.status}`}>
-                {statusLabel(issue.status)}
-              </span>
-              <span
-                className={`issues-badge issues-badge--priority-${issue.priority}`}
-              >
-                {priorityLabel(issue.priority)}
-              </span>
-              <span className="issues-badge issues-badge--muted">#{issue.id}</span>
+    <div className="page">
+      {/* Header */}
+      <div style={{ marginBottom: 20 }}>
+        <Link to="/issues" className="btn btn--ghost btn--sm" style={{ marginBottom: 12 }}>&larr; Back to issues</Link>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
+          <div>
+            <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
+              <span className={`badge badge--${issue.status}`}>{statusLabel(issue.status)}</span>
+              <span className={`badge badge--${issue.priority}`}>{priorityLabel(issue.priority)}</span>
+              <span style={{ fontSize: 11, color: "var(--c-text-muted)", fontFamily: "var(--font-mono)" }}>#{issue.id}</span>
             </div>
+            <h1 style={{ fontSize: 20, fontWeight: 700, color: "var(--c-text-strong)", margin: 0 }}>{issue.title}</h1>
           </div>
-
-          <div className="issues-detail-actions">
-            <Link
-              to={`/issues/${issue.id}/edit`}
-              className="issues-button issues-button--ghost"
-            >
-              Edit
-            </Link>
-            <button
-              type="button"
-              className="issues-button issues-button--danger"
-              onClick={onDelete}
-              disabled={deleting}
-            >
+          <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+            <Link to={`/issues/${issue.id}/edit`} className="btn btn--secondary btn--sm">Edit</Link>
+            <button type="button" className="btn btn--danger btn--sm" onClick={() => void onDelete()} disabled={deleting}>
               {deleting ? "Deleting..." : "Delete"}
             </button>
           </div>
         </div>
+      </div>
 
-        <div className="issues-detail-grid">
-          <section className="issues-detail-content">
-            <div className="issues-section-heading">
-              <div>
-                <p className="issues-kicker">Description</p>
-                <h2>Context</h2>
-              </div>
-            </div>
-            <div className="issues-detail-body">
-              {issue.description?.trim()
-                ? issue.description
-                : "No description provided."}
-            </div>
-          </section>
+      {/* Content grid */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 280px", gap: 16 }}>
+        {/* Main content */}
+        <div>
+          <div className="card card--padded" style={{ marginBottom: 16 }}>
+            <h3 style={{ fontSize: 13, fontWeight: 600, color: "var(--c-text-strong)", marginBottom: 8 }}>Description</h3>
+            <p style={{ fontSize: 13, lineHeight: 1.6, color: "var(--c-text)", whiteSpace: "pre-wrap" }}>
+              {issue.description?.trim() || "No description provided."}
+            </p>
+          </div>
 
-          <aside className="issues-detail-sidebar">
-            <section className="issues-detail-card">
-              <div className="issues-section-heading">
-                <div>
-                  <p className="issues-kicker">Snapshot</p>
-                  <h2>Timeline</h2>
-                </div>
-              </div>
-              <dl className="issues-detail-facts">
-                {timelineItems.map((item) => (
-                  <div key={item.label} className="issues-detail-fact">
-                    <dt>{item.label}</dt>
-                    <dd>{item.value}</dd>
+          {/* Comments */}
+          <div className="card card--padded">
+            <h3 style={{ fontSize: 13, fontWeight: 600, color: "var(--c-text-strong)", marginBottom: 12 }}>Comments ({comments.length})</h3>
+
+            {comments.length === 0 ? (
+              <p style={{ fontSize: 13, color: "var(--c-text-muted)" }}>No comments yet.</p>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
+                {comments.map((c) => (
+                  <div key={c.id} className="comment">
+                    <div className="comment__head">
+                      <span className="comment__author">{c.author_name ?? c.author_id ?? "unknown"}</span>
+                      <span className="comment__time">{formatDateTime(c.created_at)}</span>
+                    </div>
+                    <p className="comment__body">{c.body}</p>
                   </div>
                 ))}
-              </dl>
-            </section>
-
-            <section className="issues-detail-card">
-              <div className="issues-section-heading">
-                <div>
-                  <p className="issues-kicker">Navigation</p>
-                  <h2>Quick actions</h2>
-                </div>
               </div>
-              <div className="issues-stack-actions">
-                <Link to="/issues" className="issues-button issues-button--ghost">
-                  Back to issues
-                </Link>
-                <Link to="/issues/create" className="issues-button">
-                  New issue
-                </Link>
-              </div>
-            </section>
-          </aside>
-        </div>
-      </section>
+            )}
 
-      <section className="issues-panel issues-comments-panel" aria-labelledby="comments-title">
-        <div className="issues-section-heading">
-          <div>
-            <p className="issues-kicker">Discussion</p>
-            <h2 id="comments-title">Comments ({comments.length})</h2>
+            <form onSubmit={onPostComment} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div className="field">
+                <label className="field__label" htmlFor="new-comment">Add a comment</label>
+                <textarea
+                  id="new-comment"
+                  className="textarea"
+                  value={commentBody}
+                  onChange={(e) => setCommentBody(e.target.value)}
+                  placeholder="Share progress, blockers, or next steps..."
+                  disabled={postingComment}
+                  rows={3}
+                />
+                {commentError && <span className="field__error">{commentError}</span>}
+              </div>
+              <div>
+                <button type="submit" className="btn btn--primary btn--sm" disabled={postingComment}>
+                  {postingComment ? "Posting..." : "Post comment"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
 
-        {comments.length === 0 ? (
-          <div className="issues-empty issues-empty--compact">No comments yet.</div>
-        ) : (
-          <div className="issues-comment-list">
-            {comments.map((c) => (
-              <article key={c.id} className="issues-comment">
-                <div className="issues-comment-meta">
-                  <span>{c.author_id ?? "unknown"}</span>
-                  <span>{formatDateTime(c.created_at)}</span>
+        {/* Sidebar */}
+        <aside>
+          <div className="card card--padded">
+            <h3 style={{ fontSize: 13, fontWeight: 600, color: "var(--c-text-strong)", marginBottom: 10 }}>Details</h3>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {timelineItems.map((item) => (
+                <div key={item.label} style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
+                  <span style={{ color: "var(--c-text-muted)" }}>{item.label}</span>
+                  <span style={{ color: "var(--c-text-strong)", fontWeight: 500 }}>{item.value}</span>
                 </div>
-                <div className="issues-comment-body">{c.body}</div>
-              </article>
-            ))}
-          </div>
-        )}
-
-        <form className="issues-comment-form" onSubmit={onPostComment}>
-          <div className="issues-section-heading">
-            <div>
-              <p className="issues-kicker">Reply</p>
-              <h2>Add a comment</h2>
+              ))}
             </div>
           </div>
-          <div className="issues-field">
-            <label htmlFor="new-comment">Add a comment</label>
-            <textarea
-              id="new-comment"
-              className="issues-textarea"
-              value={commentBody}
-              onChange={(e) => setCommentBody(e.target.value)}
-              placeholder="Share progress, blockers, or the next step..."
-              disabled={postingComment}
-            />
+
+          <div className="card card--padded" style={{ marginTop: 12 }}>
+            <h3 style={{ fontSize: 13, fontWeight: 600, color: "var(--c-text-strong)", marginBottom: 10 }}>Actions</h3>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <Link to="/issues" className="btn btn--ghost btn--sm">Back to issues</Link>
+              <Link to="/issues/create" className="btn btn--secondary btn--sm">New issue</Link>
+            </div>
           </div>
-          {commentError && (
-            <span className="issues-field-error">{commentError}</span>
-          )}
-          <div>
-            <button
-              type="submit"
-              className="issues-button"
-              disabled={postingComment}
-            >
-              {postingComment ? "Posting..." : "Post comment"}
-            </button>
-          </div>
-        </form>
-      </section>
-    </main>
+        </aside>
+      </div>
+    </div>
   );
 };
 
