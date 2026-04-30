@@ -30,7 +30,8 @@ class ProjectInvitation(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     token: Mapped[str] = mapped_column(
-        String(64), unique=True, index=True, nullable=False, default=lambda: uuid4().hex + uuid4().hex[:32]
+        String(64), unique=True, index=True, nullable=False,
+        default=lambda: uuid4().hex + uuid4().hex[:32],
     )
     project_id: Mapped[int] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
