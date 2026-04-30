@@ -1,15 +1,15 @@
 """add performance indexes and trigram extension
 
-Revision ID: d4e5f6g7h8i9
-Revises: c3d4e5f6g7h8
+Revision ID: e5f6g7h8i9j0
+Revises: d4e5f6g7h8i9
 Create Date: 2026-04-29 12:00:00.000000
 """
 
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision = "d4e5f6g7h8i9"
-down_revision = "c3d4e5f6g7h8"
+revision = "e5f6g7h8i9j0"
+down_revision = "d4e5f6g7h8i9"
 branch_labels = None
 depends_on = None
 
