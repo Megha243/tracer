@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,15 +25,8 @@ class InvitationService:
         self.users = UserRepository(db)
         self.emailer = Emailer()
 
-    @staticmethod
-    def _frontend_url(origin: str | None) -> str:
-        """Use the Origin header so the link matches the requesting frontend."""
-        if origin:
-            return origin.rstrip("/")
-        return settings.FRONTEND_PUBLIC_URL.rstrip("/")
-
     async def invite_member(
-        self, *, project_id: int, email: str, current_user: User, origin: str | None = None
+        self, *, project_id: int, email: str, current_user: User
     ) -> dict:
         """Send an invitation email to a user to join the project."""
         project = await self.projects.get_by_id(project_id)
@@ -86,8 +80,7 @@ class InvitationService:
         invitation = await self.repo.create(invitation=invitation)
 
         # Send invitation email
-        base = self._frontend_url(origin)
-        accept_url = f"{base}/invitations/accept?token={token}"
+        accept_url = f"{settings.FRONTEND_PUBLIC_URL}/invitations/accept?token={token}"
         await self.emailer.send(
             to_email=email,
             subject=f"You've been invited to join '{project.title}' on Tracer",
@@ -203,17 +196,12 @@ class InvitationService:
         return [self._to_read(inv) for inv in invitations]
 
     def _to_read(self, invitation: ProjectInvitation) -> dict:
-        from sqlalchemy import inspect as sa_inspect
-
         inviter_name = None
+        if hasattr(invitation, "inviter") and invitation.inviter is not None:
+            inviter_name = invitation.inviter.username
         project_title = None
-        # Safely access relationships without triggering lazy loads
-        state = sa_inspect(invitation)
-        obj_dict = state.dict
-        if "inviter" in obj_dict and obj_dict["inviter"] is not None:
-            inviter_name = obj_dict["inviter"].username
-        if "project" in obj_dict and obj_dict["project"] is not None:
-            project_title = obj_dict["project"].title
+        if hasattr(invitation, "project") and invitation.project is not None:
+            project_title = invitation.project.title
         return {
             "id": invitation.id,
             "token": invitation.token,
