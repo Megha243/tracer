@@ -102,6 +102,23 @@ backend-deploy:
   environment:
     name: backend-$CI_COMMIT_REF_SLUG
 
+backend-migrate:
+  stage: deploy
+  image: python:3.11
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"
+      changes:
+        - backend/**/*
+  needs: [backend-deploy]
+  variables:
+    DATABASE_URL: $DATABASE_URL
+  script:
+    - cd backend
+    - pip install -r requirements.txt
+    - alembic upgrade head
+  environment:
+    name: backend-$CI_COMMIT_REF_SLUG
+
 frontend-build:
   stage: build
   image: node:20

@@ -12,6 +12,7 @@ class ProjectMemberRead(BaseModel):
     user_id: UUID
     username: str | None = None
     added_at: datetime
+    is_owner: bool = False
 
 
 class ProjectCreate(BaseModel):

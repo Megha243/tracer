@@ -368,3 +368,73 @@ class TestAssertAuthor:
             await svc.update(comment_id=1, data=data, current_user=author)
 
         assert exc.value.status_code == 403
+
+
+# ── project_owner_id permission bypass ────────────────────────────────────────
+
+
+class TestProjectOwnerPermissions:
+    """Tests that passing project_owner_id allows the project owner to modify comments."""
+
+    @pytest.fixture()
+    def project_owner(self) -> User:
+        u = MagicMock(spec=User)
+        u.id = 50
+        return u
+
+    async def test_project_owner_can_update_any_comment(
+        self, svc: CommentService, author: User, project_owner
+    ) -> None:
+        """Project owner (not comment author) can update if project_owner_id matches."""
+        comment = make_comment(author_id=author.id)
+        updated = make_comment(author_id=author.id, body="edited by owner")
+        data = CommentUpdate(body="edited by owner")
+
+        svc.comments.get_by_id = AsyncMock(return_value=comment)
+        svc.comments.update = AsyncMock(return_value=updated)
+
+        result = await svc.update(
+            comment_id=1, data=data, current_user=project_owner, project_owner_id=project_owner.id
+        )
+        assert result.body == "edited by owner"
+        svc.comments.update.assert_awaited_once()
+
+    async def test_project_owner_can_delete_any_comment(
+        self, svc: CommentService, author: User, project_owner
+    ) -> None:
+        comment = make_comment(author_id=author.id)
+        svc.comments.get_by_id = AsyncMock(return_value=comment)
+        svc.comments.delete = AsyncMock()
+
+        await svc.delete(
+            comment_id=1, current_user=project_owner, project_owner_id=project_owner.id
+        )
+        svc.comments.delete.assert_awaited_once_with(comment=comment)
+
+    async def test_non_owner_non_author_still_forbidden(
+        self, svc: CommentService, author: User, other_user: User, project_owner
+    ) -> None:
+        """other_user is neither author nor project owner → 403."""
+        comment = make_comment(author_id=author.id)
+        svc.comments.get_by_id = AsyncMock(return_value=comment)
+        data = CommentUpdate(body="x")
+
+        with pytest.raises(HTTPException) as exc:
+            await svc.update(
+                comment_id=1, data=data, current_user=other_user, project_owner_id=project_owner.id
+            )
+        assert exc.value.status_code == 403
+
+    async def test_project_owner_id_none_falls_back_to_author_check(
+        self, svc: CommentService, author: User, other_user: User
+    ) -> None:
+        """When project_owner_id is None, only the author can modify."""
+        comment = make_comment(author_id=author.id)
+        svc.comments.get_by_id = AsyncMock(return_value=comment)
+        data = CommentUpdate(body="x")
+
+        with pytest.raises(HTTPException) as exc:
+            await svc.update(
+                comment_id=1, data=data, current_user=other_user, project_owner_id=None
+            )
+        assert exc.value.status_code == 403

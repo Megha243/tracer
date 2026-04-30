@@ -117,7 +117,7 @@ class ProjectService:
         offset: int = 0,
         limit: int = 20,
     ) -> list:
-        await self._get_and_authorize(project_id, current_user)
+        project = await self._get_and_authorize(project_id, current_user)
         members = await self.repo.list_members(
             project_id=project_id, offset=offset, limit=limit
         )
@@ -129,6 +129,7 @@ class ProjectService:
                     "user_id": m.user_id,
                     "username": user.username if user else None,
                     "added_at": m.added_at,
+                    "is_owner": m.user_id == project.created_by,
                 }
             )
         return result
@@ -194,6 +195,7 @@ class ProjectService:
                 "user_id": m.user_id,
                 "username": username,
                 "added_at": m.added_at,
+                "is_owner": m.user_id == project.created_by,
             })
         return {
             "id": project.id,
