@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 
 import { authApi } from "../api";
 import { useAuth } from "../auth/useAuth";
@@ -21,6 +21,7 @@ const NAV: SideNavItem[] = [
 
 const SideNav = ({ theme, onToggleTheme }: SideNavProps) => {
   const { state, setAnonymous } = useAuth();
+  const navigate = useNavigate();
 
   const loading = state.status === "loading";
 
@@ -31,7 +32,14 @@ const SideNav = ({ theme, onToggleTheme }: SideNavProps) => {
 
   return (
     <aside className="snav" aria-label="Primary">
-      <div className="snav__brand">
+      <div
+        className="snav__brand"
+        onClick={() => navigate("/")}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === "Enter") navigate("/"); }}
+        style={{ cursor: "pointer" }}
+      >
         <div className="snav__mark" aria-hidden="true">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
             <path d="M3 8l4 4 6-8" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>

@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-
 import { createProject } from "../api/projects";
-import "./projects.css";
 
 const CreateProject = () => {
   const navigate = useNavigate();
@@ -14,18 +12,10 @@ const CreateProject = () => {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) {
-      setError("Project title is required.");
-      return;
-    }
-    setSubmitting(true);
-    setError(null);
+    if (!title.trim()) { setError("Project title is required."); return; }
+    setSubmitting(true); setError(null);
     try {
-      const memberEmails = emails
-        .split(/[,\n]+/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-
+      const memberEmails = emails.split(/[,\n]+/).map((s) => s.trim()).filter(Boolean);
       const project = await createProject({
         title: title.trim(),
         description: description.trim() || undefined,
@@ -40,89 +30,49 @@ const CreateProject = () => {
   };
 
   return (
-    <main className="proj-page">
-      <section className="proj-hero proj-panel">
-        <div className="proj-hero-copy">
-          <p className="proj-kicker">New</p>
-          <h1 className="proj-title">Create Project</h1>
+    <div className="page">
+      <div className="page__header">
+        <div className="page__header-left">
+          <h1 className="page__title">Create Project</h1>
+          <p className="page__desc">Set up a new project for your team</p>
         </div>
-      </section>
+      </div>
 
-      <section className="proj-panel" style={{ maxWidth: 600 }}>
-        {error && (
-          <div className="proj-alert" role="alert" style={{ marginBottom: 16 }}>
-            <span>{error}</span>
+      <div className="card card--padded" style={{ maxWidth: 560 }}>
+        {error && <div className="alert alert--error" style={{ marginBottom: 12 }}>{error}</div>}
+
+        <form style={{ display: "flex", flexDirection: "column", gap: 14 }} onSubmit={onSubmit}>
+          <div className="field">
+            <label className="field__label" htmlFor="proj-title">Title</label>
+            <input id="proj-title" className="input" type="text" placeholder="My Project" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
           </div>
-        )}
 
-        <form className="proj-form" onSubmit={onSubmit}>
-          <div className="proj-field">
-            <label className="proj-label" htmlFor="proj-title">
-              Title
+          <div className="field">
+            <label className="field__label" htmlFor="proj-desc">
+              Description <span style={{ fontWeight: 400, color: "var(--c-text-muted)" }}>(optional)</span>
             </label>
-            <input
-              id="proj-title"
-              className="proj-input"
-              type="text"
-              placeholder="My Awesome Project"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-              autoFocus
-            />
+            <textarea id="proj-desc" className="textarea" rows={3} placeholder="Brief description..." value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
 
-          <div className="proj-field">
-            <label className="proj-label" htmlFor="proj-desc">
-              Description <span style={{ fontWeight: 400, color: "var(--text-soft)" }}>(optional)</span>
+          <div className="field">
+            <label className="field__label" htmlFor="proj-members">
+              Invite Members <span style={{ fontWeight: 400, color: "var(--c-text-muted)" }}>(optional)</span>
             </label>
-            <textarea
-              id="proj-desc"
-              className="proj-textarea"
-              rows={3}
-              placeholder="Brief description of the project..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
+            <textarea id="proj-members" className="textarea" rows={2} placeholder="alice@example.com, bob@example.com" value={emails} onChange={(e) => setEmails(e.target.value)} />
+            <span className="field__hint">Comma-separated emails of existing users.</span>
           </div>
 
-          <div className="proj-field">
-            <label className="proj-label" htmlFor="proj-members">
-              Invite Members <span style={{ fontWeight: 400, color: "var(--text-soft)" }}>(optional)</span>
-            </label>
-            <textarea
-              id="proj-members"
-              className="proj-textarea"
-              rows={2}
-              placeholder="alice@example.com, bob@example.com"
-              value={emails}
-              onChange={(e) => setEmails(e.target.value)}
-            />
-            <span style={{ fontSize: 12, color: "var(--text-soft)" }}>
-              Comma-separated email addresses of existing users.
-            </span>
-          </div>
-
-          <div className="proj-form-actions">
-            <button
-              type="submit"
-              className="proj-btn"
-              disabled={submitting}
-            >
+          <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+            <button type="submit" className="btn btn--primary btn--lg" disabled={submitting}>
               {submitting ? "Creating..." : "Create Project"}
             </button>
-            <button
-              type="button"
-              className="proj-btn proj-btn--ghost"
-              onClick={() => navigate("/projects")}
-              disabled={submitting}
-            >
+            <button type="button" className="btn btn--secondary btn--lg" onClick={() => navigate("/projects")} disabled={submitting}>
               Cancel
             </button>
           </div>
         </form>
-      </section>
-    </main>
+      </div>
+    </div>
   );
 };
 

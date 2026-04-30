@@ -15,12 +15,12 @@ function Shell() {
   }
 
   return (
-    <div className="appShell">
+    <div className="shell">
       <SideNav theme={theme} onToggleTheme={toggleTheme} />
       <Header />
-      <div className="appShell__main">
+      <main className="shell__main">
         <AppRoutes />
-      </div>
+      </main>
     </div>
   );
 }

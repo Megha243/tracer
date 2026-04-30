@@ -1,4 +1,4 @@
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
 
 const TITLE_MAP: Record<string, string> = {
@@ -16,21 +16,24 @@ function resolveTitle(pathname: string): string {
 
 const Header = () => {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const { state } = useAuth();
-
   const user = state.user;
-  const title = resolveTitle(pathname);
   const initial = user?.username?.charAt(0).toUpperCase() ?? "U";
 
   return (
-    <header className="appHeader">
-      <h1 className="appHeader__title">{title}</h1>
-
-      <div className="appHeader__right">
-        <div className="appHeader__user">
-          <span className="appHeader__avatar">{initial}</span>
-          <span className="appHeader__userName">{user?.username ?? "User"}</span>
-        </div>
+    <header className="shell__header">
+      <span className="header__title">{resolveTitle(pathname)}</span>
+      <div
+        className="header__user"
+        onClick={() => navigate("/profile")}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === "Enter") navigate("/profile"); }}
+        style={{ cursor: "pointer" }}
+      >
+        <span className="header__avatar">{initial}</span>
+        <span className="header__username">{user?.username ?? "User"}</span>
       </div>
     </header>
   );
