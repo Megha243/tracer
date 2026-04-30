@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -11,6 +11,7 @@ from app.models.user import User
 from app.schemas.project import (
     AddMemberRequest,
     ProjectCreate,
+    ProjectMemberRead,
     ProjectRead,
     ProjectUpdate,
     RemoveMemberRequest,
@@ -36,10 +37,14 @@ async def create_project(
 
 @router.get("", response_model=list[ProjectRead], summary="List my projects")
 async def list_projects(
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[ProjectRead]:
-    return await ProjectService(db).list(current_user=current_user)
+    return await ProjectService(db).list(
+        current_user=current_user, offset=offset, limit=limit
+    )
 
 
 @router.get("/{project_id}", response_model=ProjectRead, summary="Get a project")
@@ -89,6 +94,26 @@ async def add_member(
 ) -> None:
     await ProjectService(db).add_member(
         project_id=project_id, email=body.email, current_user=current_user
+    )
+
+
+@router.get(
+    "/{project_id}/members",
+    response_model=list[ProjectMemberRead],
+    summary="List project members",
+)
+async def list_members(
+    project_id: int,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[ProjectMemberRead]:
+    return await ProjectService(db).list_members(
+        project_id=project_id,
+        current_user=current_user,
+        offset=offset,
+        limit=limit,
     )
 
 

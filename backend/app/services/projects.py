@@ -45,8 +45,12 @@ class ProjectService:
         project = await self._get_and_authorize(project_id, current_user)
         return await self._to_read(project)
 
-    async def list(self, *, current_user: User) -> list[dict]:
-        projects = await self.repo.list_for_user(user_id=current_user.id)
+    async def list(
+        self, *, current_user: User, offset: int = 0, limit: int = 20
+    ) -> list[dict]:
+        projects = await self.repo.list_for_user(
+            user_id=current_user.id, offset=offset, limit=limit
+        )
         return [await self._to_read(p) for p in projects]
 
     async def update(
@@ -105,6 +109,30 @@ class ProjectService:
             )
         await self.repo.add_member(project_id=project_id, user_id=user.id)
 
+    async def list_members(
+        self,
+        *,
+        project_id: int,
+        current_user: User,
+        offset: int = 0,
+        limit: int = 20,
+    ) -> list:
+        await self._get_and_authorize(project_id, current_user)
+        members = await self.repo.list_members(
+            project_id=project_id, offset=offset, limit=limit
+        )
+        result = []
+        for m in members:
+            user = await self.users.get_by_id(m.user_id)
+            result.append(
+                {
+                    "user_id": m.user_id,
+                    "username": user.username if user else None,
+                    "added_at": m.added_at,
+                }
+            )
+        return result
+
     async def remove_member(
         self, *, project_id: int, user_id: UUID, current_user: User
     ) -> None:
@@ -116,6 +144,12 @@ class ProjectService:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Only the project creator or an owner can remove members",
+            )
+        # Prevent the project creator from removing themselves
+        if user_id == project.created_by:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The project owner cannot be removed from the project",
             )
         await self.repo.remove_member(project_id=project_id, user_id=user_id)
 

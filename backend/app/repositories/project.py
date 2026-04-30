@@ -31,7 +31,9 @@ class ProjectRepository:
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def list_for_user(self, *, user_id: UUID) -> list[Project]:
+    async def list_for_user(
+        self, *, user_id: UUID, offset: int = 0, limit: int = 20
+    ) -> list[Project]:
         """Return projects where the user is creator or member."""
         stmt = (
             select(Project)
@@ -43,6 +45,8 @@ class ProjectRepository:
             .options(selectinload(Project.members))
             .distinct()
             .order_by(Project.id.desc())
+            .offset(offset)
+            .limit(limit)
         )
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
@@ -62,6 +66,19 @@ class ProjectRepository:
         await self.db.commit()
         await self.db.refresh(member)
         return member
+
+    async def list_members(
+        self, *, project_id: int, offset: int = 0, limit: int = 20
+    ) -> list[ProjectMember]:
+        stmt = (
+            select(ProjectMember)
+            .where(ProjectMember.project_id == project_id)
+            .order_by(ProjectMember.added_at)
+            .offset(offset)
+            .limit(limit)
+        )
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
 
     async def remove_member(self, *, project_id: int, user_id: UUID) -> None:
         stmt = select(ProjectMember).where(
