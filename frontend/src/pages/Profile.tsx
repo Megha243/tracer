@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { Link } from "react-router-dom";
-
 import { authApi } from "../api";
 import { useAuth } from "../auth/useAuth";
 import type { User } from "../types/api";
@@ -11,7 +9,6 @@ const Profile = () => {
   const [error, setError] = useState<string | null>(null);
   const { refresh } = useAuth();
 
-  // Username editing
   const [editing, setEditing] = useState(false);
   const [newUsername, setNewUsername] = useState("");
   const [saving, setSaving] = useState(false);
@@ -19,58 +16,33 @@ const Profile = () => {
 
   useEffect(() => {
     let alive = true;
-
     (async () => {
       try {
-        setError(null);
         const me = await authApi.me();
-        if (!alive) return;
-        setUser(me);
+        if (alive) setUser(me);
       } catch (err) {
         if (!alive) return;
-        setUser(null);
         if (axios.isAxiosError(err) && err.response?.status === 401) {
           setError("Please log in to view your profile.");
         } else {
-          setError("Could not load profile details.");
+          setError("Could not load profile.");
         }
       }
     })();
-
-    return () => {
-      alive = false;
-    };
+    return () => { alive = false; };
   }, []);
 
-  const startEdit = () => {
-    setNewUsername(user?.username ?? "");
-    setSaveError(null);
-    setEditing(true);
-  };
-
-  const cancelEdit = () => {
-    setEditing(false);
-    setSaveError(null);
-  };
+  const startEdit = () => { setNewUsername(user?.username ?? ""); setSaveError(null); setEditing(true); };
+  const cancelEdit = () => { setEditing(false); setSaveError(null); };
 
   const saveUsername = async () => {
     const trimmed = newUsername.trim();
-    if (!trimmed) {
-      setSaveError("Username cannot be empty.");
-      return;
-    }
-    if (trimmed === user?.username) {
-      setEditing(false);
-      return;
-    }
-
-    setSaving(true);
-    setSaveError(null);
+    if (!trimmed) { setSaveError("Username cannot be empty."); return; }
+    if (trimmed === user?.username) { setEditing(false); return; }
+    setSaving(true); setSaveError(null);
     try {
       const updated = await authApi.updateProfile({ username: trimmed });
-      setUser(updated);
-      setEditing(false);
-      // Refresh auth context so header avatar updates
+      setUser(updated); setEditing(false);
       void refresh();
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.data?.detail) {
@@ -78,107 +50,88 @@ const Profile = () => {
       } else {
         setSaveError("Failed to update username.");
       }
-    } finally {
-      setSaving(false);
-    }
+    } finally { setSaving(false); }
   };
 
+  const initial = user?.username?.charAt(0).toUpperCase() ?? "U";
+  const joinDate = user ? new Date(user.created_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : "";
+
   return (
-    <div className="dash">
-      <header className="dash__hero">
-        <div className="dash__heroInner">
-          <p className="dash__kicker">Account</p>
-          <h1 className="dash__title">Profile</h1>
-          <p className="dash__sub">Your current session details.</p>
-        </div>
-        <div className="dash__heroGlow" aria-hidden="true" />
-      </header>
+    <div className="profile-page">
+      {error && <div className="alert alert--error" style={{ marginBottom: 16 }}>{error}</div>}
 
-      <main className="dash__main">
-        <section className="dash__panel" aria-label="Profile details">
-          {error ? (
-            <div className="dash__error" role="alert">
-              <span>{error}</span>
-              {error.includes("log in") ? (
-                <Link className="dash__errorLink" to="/login">
-                  Go to login
-                </Link>
-              ) : null}
+      {user && (
+        <div className="profile-page__content">
+          {/* Hero card */}
+          <div className="profile-hero">
+            <div className="profile-hero__avatar">{initial}</div>
+            <div className="profile-hero__info">
+              <h2 className="profile-hero__name">{user.username}</h2>
+              <p className="profile-hero__email">{user.email}</p>
             </div>
-          ) : null}
+            <div className="profile-hero__badges">
+              <span className={`badge ${user.is_active ? "badge--success" : "badge--neutral"}`}>
+                {user.is_active ? "Active" : "Inactive"}
+              </span>
+            </div>
+          </div>
 
-          {user ? (
-            <div className="profile__grid">
-              <div className="profile__row">
-                <span className="profile__k">Email</span>
-                <span className="profile__v">{user.email}</span>
-              </div>
-              <div className="profile__row">
-                <span className="profile__k">Username</span>
-                {editing ? (
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", flex: 1 }}>
-                    <input
-                      className="proj-input"
-                      type="text"
-                      value={newUsername}
-                      onChange={(e) => setNewUsername(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") void saveUsername();
-                        if (e.key === "Escape") cancelEdit();
-                      }}
-                      disabled={saving}
-                      autoFocus
-                      style={{ maxWidth: 240, padding: "6px 10px", fontSize: 14 }}
-                    />
-                    <button
-                      type="button"
-                      className="proj-btn proj-btn--sm"
-                      disabled={saving}
-                      onClick={() => void saveUsername()}
-                    >
-                      {saving ? "Saving..." : "Save"}
-                    </button>
-                    <button
-                      type="button"
-                      className="proj-btn proj-btn--ghost proj-btn--sm"
-                      disabled={saving}
-                      onClick={cancelEdit}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  <span className="profile__v" style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                    {user.username}
-                    <button
-                      type="button"
-                      className="proj-btn proj-btn--ghost proj-btn--sm"
-                      onClick={startEdit}
-                      style={{ padding: "2px 8px", fontSize: 12 }}
-                    >
-                      Edit
-                    </button>
-                  </span>
-                )}
-              </div>
-              {saveError && (
-                <div className="profile__row">
-                  <span className="profile__k" />
-                  <span style={{ color: "var(--danger)", fontSize: 13 }}>{saveError}</span>
+          {/* Details card */}
+          <div className="profile-card">
+            <h3 className="profile-card__title">Account Details</h3>
+
+            <div className="profile-field">
+              <label className="profile-field__label">Username</label>
+              {editing ? (
+                <div className="profile-field__edit">
+                  <input
+                    className="input"
+                    type="text"
+                    value={newUsername}
+                    onChange={(e) => setNewUsername(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") void saveUsername(); if (e.key === "Escape") cancelEdit(); }}
+                    disabled={saving}
+                    autoFocus
+                  />
+                  <button type="button" className="btn btn--primary btn--sm" disabled={saving} onClick={() => void saveUsername()}>
+                    {saving ? "Saving..." : "Save"}
+                  </button>
+                  <button type="button" className="btn btn--secondary btn--sm" disabled={saving} onClick={cancelEdit}>Cancel</button>
+                </div>
+              ) : (
+                <div className="profile-field__value">
+                  <span>{user.username}</span>
+                  <button type="button" className="btn btn--ghost btn--sm" onClick={startEdit}>Edit</button>
                 </div>
               )}
-              <div className="profile__row">
-                <span className="profile__k">Active</span>
-                <span className="profile__v">{String(user.is_active)}</span>
-              </div>
-              <div className="profile__row">
-                <span className="profile__k">Created</span>
-                <span className="profile__v">{user.created_at}</span>
+              {saveError && <p className="profile-field__error">{saveError}</p>}
+            </div>
+
+            <div className="profile-field">
+              <label className="profile-field__label">Email</label>
+              <div className="profile-field__value">
+                <span>{user.email}</span>
               </div>
             </div>
-          ) : null}
-        </section>
-      </main>
+
+            <div className="profile-field">
+              <label className="profile-field__label">Member since</label>
+              <div className="profile-field__value">
+                <span>{joinDate}</span>
+              </div>
+            </div>
+
+            <div className="profile-field">
+              <label className="profile-field__label">Account status</label>
+              <div className="profile-field__value">
+                <span className={`badge ${user.is_active ? "badge--success" : "badge--neutral"}`}>
+                  {user.is_active ? "Active" : "Inactive"}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
