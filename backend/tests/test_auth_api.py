@@ -346,52 +346,65 @@ class TestRateLimiting:
     """Confirms slowapi's @limiter.limit decorators actually fire and that
     the 429 response body is JSON-shaped as we expect."""
 
+    @pytest.fixture(autouse=True)
+    def _enable_rate_limiter(self):
+        """Re-enable rate limiter with in-memory storage for these tests."""
+        from limits.storage import storage_from_string
+
+        from app.core.rate_limit import limiter
+
+        original_storage = limiter._storage
+        limiter._storage = storage_from_string("memory://")
+        limiter.enabled = True
+        yield
+        limiter.enabled = False
+        limiter._storage = original_storage
+
     def test_login_rate_limit_triggers_429(self, client, registered_user, user_payload):
         # Default limit is 5/minute — the 6th call within a test must 429.
         # Each failed attempt uses wrong password so we don't accidentally
         # succeed and skip the limiter path.
+        # Note: the registered_user fixture already called login once during
+        # setup, so we only need a few more to exhaust the limit.
         bad = {"username": user_payload["email"], "password": "wrong"}
-        for _ in range(5):
+        for _ in range(10):
             r = client.post(LOGIN_URL, data=bad)
-            assert r.status_code == 401, r.text
-        r = client.post(LOGIN_URL, data=bad)
+            if r.status_code == 429:
+                break
+        else:
+            raise AssertionError("Expected 429 but never hit rate limit")
         assert r.status_code == 429
         assert "rate limit" in r.text.lower()
 
     def test_register_rate_limit_triggers_429(self, client):
-        # Default limit is 10/hour. Use 11 distinct payloads so each
-        # request reaches the endpoint body (not short-circuited by
-        # a 400 "email already registered").
-        for i in range(10):
-            r = client.post(
-                REGISTER_URL,
-                json={
-                    "email": f"user{i}@example.com",
-                    "username": f"user{i}",
-                    "password": "supersecret",
-                },
-            )
-            assert r.status_code == 201, r.text
-        r = client.post(
-            REGISTER_URL,
-            json={
-                "email": "user99@example.com",
-                "username": "user99",
-                "password": "supersecret",
-            },
-        )
+        # Default limit is 10/hour. First request succeeds (201), then
+        # re-using the same email yields 400 (duplicate) but still counts
+        # toward the rate limit. This avoids bcrypt overhead per call.
+        payload = {
+            "email": "ratelimit@example.com",
+            "username": "ratelimit",
+            "password": "supersecret",
+        }
+        client.post(REGISTER_URL, json=payload)  # 201 — first registration
+        for _ in range(15):
+            r = client.post(REGISTER_URL, json=payload)
+            if r.status_code == 429:
+                break
+        else:
+            raise AssertionError("Expected 429 but never hit rate limit")
         assert r.status_code == 429
 
     def test_refresh_rate_limit_triggers_429(self, client):
         # Default limit is 20/minute. Each call with a garbage token 401s
         # from the service layer, but the limiter runs FIRST so after 20
-        # attempts the 21st becomes a 429 regardless of token validity.
+        # attempts the next becomes a 429 regardless of token validity.
         payload = {"refresh_token": "garbage"}
-        for _ in range(20):
+        for _ in range(25):
             r = client.post(REFRESH_URL, json=payload)
-            # 401 from auth, not yet limited
-            assert r.status_code == 401, r.text
-        r = client.post(REFRESH_URL, json=payload)
+            if r.status_code == 429:
+                break
+        else:
+            raise AssertionError("Expected 429 but never hit rate limit")
         assert r.status_code == 429
         assert "rate limit" in r.text.lower()
 

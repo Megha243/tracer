@@ -268,3 +268,233 @@ def test_non_creator_cannot_remove_member(client: TestClient, auth_tokens: dict)
         headers=frank_headers,
     )
     assert r.status_code == 403
+
+
+# ── OWNER role bypass tests ───────────────────────────────────────────────────
+
+
+def _promote_to_owner(client: TestClient, user_id: str) -> None:
+    """Promote a user to OWNER role directly in the DB."""
+    from uuid import UUID
+
+    import anyio
+
+    from app.core.database import get_db
+    from app.repositories.user import UserRepository
+
+    async def _promote():
+        override = client.app.dependency_overrides[get_db]
+        async for db in override():
+            user = await UserRepository(db).get_by_id(UUID(user_id))
+            user.role = "owner"
+            await UserRepository(db).update(user=user)
+            break
+
+    anyio.run(_promote)
+
+
+def test_owner_can_update_any_project(client: TestClient, auth_tokens: dict) -> None:
+    """A user with OWNER role can update projects they didn't create."""
+    headers = _auth_header(auth_tokens)
+
+    # Alice creates a project
+    r = client.post(
+        "/api/v1/projects",
+        json={"title": "Alice Project"},
+        headers=headers,
+    )
+    assert r.status_code == 201
+    project_id = r.json()["id"]
+
+    # Create an owner user
+    owner_tokens = _register_and_verify(
+        client, "projowner@example.com", "projowner"
+    )
+    owner_id = _get_user_id(client, owner_tokens)
+    _promote_to_owner(client, owner_id)
+
+    # Owner updates alice's project
+    owner_headers = _auth_header(owner_tokens)
+    r = client.patch(
+        f"/api/v1/projects/{project_id}",
+        json={"title": "Owner Updated"},
+        headers=owner_headers,
+    )
+    assert r.status_code == 200
+    assert r.json()["title"] == "Owner Updated"
+
+
+def test_owner_can_delete_any_project(client: TestClient, auth_tokens: dict) -> None:
+    """A user with OWNER role can delete projects they didn't create."""
+    headers = _auth_header(auth_tokens)
+
+    # Alice creates a project
+    r = client.post(
+        "/api/v1/projects",
+        json={"title": "Delete Me Project"},
+        headers=headers,
+    )
+    assert r.status_code == 201
+    project_id = r.json()["id"]
+
+    # Create an owner user
+    owner_tokens = _register_and_verify(
+        client, "projowner2@example.com", "projowner2"
+    )
+    owner_id = _get_user_id(client, owner_tokens)
+    _promote_to_owner(client, owner_id)
+
+    # Owner deletes alice's project
+    owner_headers = _auth_header(owner_tokens)
+    r = client.delete(f"/api/v1/projects/{project_id}", headers=owner_headers)
+    assert r.status_code == 204
+
+
+def test_owner_can_add_member_to_any_project(
+    client: TestClient, auth_tokens: dict
+) -> None:
+    """OWNER role can add members even if not the project creator."""
+    headers = _auth_header(auth_tokens)
+
+    # Alice creates a project
+    r = client.post(
+        "/api/v1/projects",
+        json={"title": "Owner Add Member"},
+        headers=headers,
+    )
+    assert r.status_code == 201
+    project_id = r.json()["id"]
+
+    # Create owner user + a regular user to add
+    owner_tokens = _register_and_verify(
+        client, "projowner3@example.com", "projowner3"
+    )
+    owner_id = _get_user_id(client, owner_tokens)
+    _promote_to_owner(client, owner_id)
+
+    _register_and_verify(client, "newmember@example.com", "newmember")
+
+    # Owner adds newmember to alice's project
+    owner_headers = _auth_header(owner_tokens)
+    r = client.post(
+        f"/api/v1/projects/{project_id}/members",
+        json={"email": "newmember@example.com"},
+        headers=owner_headers,
+    )
+    assert r.status_code == 204
+
+    # Verify member was added
+    r = client.get(
+        f"/api/v1/projects/{project_id}/members", headers=owner_headers
+    )
+    assert r.status_code == 200
+    usernames = [m["username"] for m in r.json()]
+    assert "newmember" in usernames
+
+
+def test_owner_can_remove_member_from_any_project(
+    client: TestClient, auth_tokens: dict
+) -> None:
+    """OWNER role can remove members from projects they didn't create."""
+    headers = _auth_header(auth_tokens)
+
+    # Alice creates project + adds a member
+    r = client.post(
+        "/api/v1/projects",
+        json={"title": "Owner Remove Member"},
+        headers=headers,
+    )
+    assert r.status_code == 201
+    project_id = r.json()["id"]
+
+    target_tokens = _register_and_verify(
+        client, "removable@example.com", "removable"
+    )
+    target_id = _get_user_id(client, target_tokens)
+    r = client.post(
+        f"/api/v1/projects/{project_id}/members",
+        json={"email": "removable@example.com"},
+        headers=headers,
+    )
+    assert r.status_code == 204
+
+    # Create owner user
+    owner_tokens = _register_and_verify(
+        client, "projowner4@example.com", "projowner4"
+    )
+    owner_id = _get_user_id(client, owner_tokens)
+    _promote_to_owner(client, owner_id)
+
+    # Owner removes the member
+    owner_headers = _auth_header(owner_tokens)
+    r = client.request(
+        "DELETE",
+        f"/api/v1/projects/{project_id}/members",
+        json={"user_id": target_id},
+        headers=owner_headers,
+    )
+    assert r.status_code == 204
+
+
+def test_non_creator_non_owner_cannot_update_project(
+    client: TestClient, auth_tokens: dict
+) -> None:
+    """A regular member cannot update the project."""
+    headers = _auth_header(auth_tokens)
+
+    r = client.post(
+        "/api/v1/projects",
+        json={"title": "No Update"},
+        headers=headers,
+    )
+    assert r.status_code == 201
+    project_id = r.json()["id"]
+
+    # Register regular user and add as member
+    reg_tokens = _register_and_verify(
+        client, "regular@example.com", "regular"
+    )
+    r = client.post(
+        f"/api/v1/projects/{project_id}/members",
+        json={"email": "regular@example.com"},
+        headers=headers,
+    )
+    assert r.status_code == 204
+
+    # Regular member tries to update → 403
+    reg_headers = _auth_header(reg_tokens)
+    r = client.patch(
+        f"/api/v1/projects/{project_id}",
+        json={"title": "Hacked"},
+        headers=reg_headers,
+    )
+    assert r.status_code == 403
+
+
+def test_non_creator_non_owner_cannot_delete_project(
+    client: TestClient, auth_tokens: dict
+) -> None:
+    """A regular member cannot delete the project."""
+    headers = _auth_header(auth_tokens)
+
+    r = client.post(
+        "/api/v1/projects",
+        json={"title": "No Delete"},
+        headers=headers,
+    )
+    assert r.status_code == 201
+    project_id = r.json()["id"]
+
+    reg_tokens = _register_and_verify(
+        client, "regular2@example.com", "regular2"
+    )
+    r = client.post(
+        f"/api/v1/projects/{project_id}/members",
+        json={"email": "regular2@example.com"},
+        headers=headers,
+    )
+    assert r.status_code == 204
+
+    reg_headers = _auth_header(reg_tokens)
+    r = client.delete(f"/api/v1/projects/{project_id}", headers=reg_headers)
+    assert r.status_code == 403
