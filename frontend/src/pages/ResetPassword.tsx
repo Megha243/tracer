@@ -3,7 +3,6 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import * as authApi from "../api/auth";
 import { extractErrorMessage } from "../utils/errors";
-import "./auth.css";
 
 const STRENGTH_LABELS = ["Too weak", "Weak", "Fair", "Good", "Strong"] as const;
 
@@ -38,11 +37,8 @@ const ResetPassword = () => {
   const validate = (): FieldErrors => {
     const next: FieldErrors = {};
     if (!password) next.password = "Password is required.";
-    else if (password.length < 8)
-      next.password = "Password must be at least 8 characters.";
-    else if (strength < 2)
-      next.password = "Add numbers, symbols, or mixed case to strengthen it.";
-
+    else if (password.length < 8) next.password = "Password must be at least 8 characters.";
+    else if (strength < 2) next.password = "Add numbers, symbols, or mixed case to strengthen it.";
     if (!confirm) next.confirm = "Please confirm your password.";
     else if (confirm !== password) next.confirm = "Passwords do not match.";
     return next;
@@ -50,18 +46,13 @@ const ResetPassword = () => {
 
   if (!token) {
     return (
-      <main className="auth-page">
-        <section className="auth-card">
-          <p className="auth-brand">Tracer</p>
-          <h1 className="auth-title">Invalid link</h1>
-          <p className="auth-subtitle">
-            This password reset link is missing a token. Please request a new
-            one.
-          </p>
-          <p className="auth-footer">
-            <Link to="/forgot-password" className="auth-link">
-              Request a new reset link
-            </Link>
+      <main className="auth">
+        <section className="auth__card">
+          <p className="auth__brand">Tracer</p>
+          <h1 className="auth__title">Invalid link</h1>
+          <p className="auth__subtitle">This password reset link is missing a token. Please request a new one.</p>
+          <p className="auth__footer">
+            <Link to="/forgot-password" className="auth__link">Request a new reset link</Link>
           </p>
         </section>
       </main>
@@ -70,17 +61,13 @@ const ResetPassword = () => {
 
   if (success) {
     return (
-      <main className="auth-page">
-        <section className="auth-card">
-          <p className="auth-brand">Tracer</p>
-          <h1 className="auth-title">Password reset</h1>
-          <div className="auth-alert auth-alert--success" role="status">
-            Your password has been reset successfully.
-          </div>
-          <p className="auth-footer">
-            <Link to="/login" className="auth-link">
-              Sign in with your new password
-            </Link>
+      <main className="auth">
+        <section className="auth__card">
+          <p className="auth__brand">Tracer</p>
+          <h1 className="auth__title">Password reset</h1>
+          <div className="alert alert--success" role="status">Your password has been reset successfully.</div>
+          <p className="auth__footer">
+            <Link to="/login" className="auth__link">Sign in with your new password</Link>
           </p>
         </section>
       </main>
@@ -90,53 +77,36 @@ const ResetPassword = () => {
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
-
     const fieldErrors = validate();
     setErrors(fieldErrors);
     if (Object.keys(fieldErrors).length > 0) return;
-
     setSubmitting(true);
     try {
       await authApi.resetPassword(token, password);
       setSuccess(true);
     } catch (err) {
-      setFormError(
-        extractErrorMessage(
-          err,
-          "Could not reset password. The link may have expired.",
-        ),
-      );
+      setFormError(extractErrorMessage(err, "Could not reset password. The link may have expired."));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <main className="auth-page">
-      <section className="auth-card" aria-labelledby="reset-title">
-        <p className="auth-brand">Tracer</p>
-        <h1 className="auth-title" id="reset-title">
-          Set a new password
-        </h1>
-        <p className="auth-subtitle">
-          Choose a strong password for your account.
-        </p>
+    <main className="auth">
+      <section className="auth__card" aria-labelledby="reset-title">
+        <p className="auth__brand">Tracer</p>
+        <h1 className="auth__title" id="reset-title">Set a new password</h1>
+        <p className="auth__subtitle">Choose a strong password for your account.</p>
 
-        {formError && (
-          <div className="auth-alert" role="alert">
-            {formError}
-          </div>
-        )}
+        {formError && <div className="alert alert--error" role="alert">{formError}</div>}
 
-        <form className="auth-form" onSubmit={onSubmit} noValidate>
-          <div className="auth-field">
-            <label className="auth-label" htmlFor="reset-password">
-              New password
-            </label>
-            <div className="auth-input-wrapper">
+        <form className="auth__form" onSubmit={onSubmit} noValidate>
+          <div className="field">
+            <label className="field__label" htmlFor="reset-password">New password</label>
+            <div style={{ position: "relative" }}>
               <input
                 id="reset-password"
-                className="auth-input auth-input--with-action"
+                className="input"
                 type={showPassword ? "text" : "password"}
                 autoComplete="new-password"
                 placeholder="At least 8 characters"
@@ -147,10 +117,12 @@ const ResetPassword = () => {
                 disabled={submitting}
                 required
                 autoFocus
+                style={{ paddingRight: 52 }}
               />
               <button
                 type="button"
-                className="auth-input-action"
+                className="auth__pw-toggle"
+                style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)" }}
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
@@ -159,74 +131,44 @@ const ResetPassword = () => {
               </button>
             </div>
             {password && (
-              <div
-                className="auth-strength"
-                data-score={strength}
-                aria-hidden="true"
-              >
-                <div className="auth-strength-bar">
-                  <span />
-                  <span />
-                  <span />
-                  <span />
-                </div>
-                <span className="auth-strength-label">
-                  Strength: {STRENGTH_LABELS[strength]}
-                </span>
+              <div className="auth__strength" data-score={strength} aria-hidden="true">
+                <div className="auth__strength-bar"><span /><span /><span /><span /></div>
+                <span className="auth__strength-label">Strength: {STRENGTH_LABELS[strength]}</span>
               </div>
             )}
             {errors.password ? (
-              <span className="auth-error" id="reset-password-error">
-                {errors.password}
-              </span>
+              <span className="field__error" id="reset-password-error">{errors.password}</span>
             ) : (
-              <span className="auth-hint" id="reset-password-hint">
-                Use 8+ characters with a mix of letters, numbers, and symbols.
-              </span>
+              <span className="field__hint" id="reset-password-hint">Use 8+ characters with a mix of letters, numbers, and symbols.</span>
             )}
           </div>
 
-          <div className="auth-field">
-            <label className="auth-label" htmlFor="reset-confirm">
-              Confirm new password
-            </label>
+          <div className="field">
+            <label className="field__label" htmlFor="reset-confirm">Confirm new password</label>
             <input
               id="reset-confirm"
-              className="auth-input"
+              className="input"
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
               placeholder="Re-enter your password"
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
               aria-invalid={Boolean(errors.confirm)}
-              aria-describedby={
-                errors.confirm ? "reset-confirm-error" : undefined
-              }
+              aria-describedby={errors.confirm ? "reset-confirm-error" : undefined}
               disabled={submitting}
               required
             />
-            {errors.confirm && (
-              <span className="auth-error" id="reset-confirm-error">
-                {errors.confirm}
-              </span>
-            )}
+            {errors.confirm && <span className="field__error" id="reset-confirm-error">{errors.confirm}</span>}
           </div>
 
-          <button
-            type="submit"
-            className="auth-submit"
-            disabled={submitting}
-            aria-busy={submitting}
-          >
-            {submitting && <span className="auth-spinner" aria-hidden="true" />}
+          <button type="submit" className="auth__submit" disabled={submitting} aria-busy={submitting}>
+            {submitting && <span className="auth__spinner" aria-hidden="true" />}
             {submitting ? "Resetting..." : "Reset password"}
           </button>
         </form>
 
-        <p className="auth-footer">
-          <Link to="/login" className="auth-link">
-            Back to sign in
-          </Link>
+        <p className="auth__footer">
+          <Link to="/login" className="auth__link">Back to sign in</Link>
         </p>
       </section>
     </main>

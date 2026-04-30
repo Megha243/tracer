@@ -97,12 +97,12 @@ const ProjectMembers = ({
 
   return (
     <div>
-      <h2 style={{ margin: "0 0 16px", fontSize: 20 }}>Members</h2>
+      <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 600, color: "var(--c-text-strong)" }}>Members</h2>
 
       {isOwner && (
-        <div className="proj-add-member-row">
+        <div className="add-member-row">
           <input
-            className="proj-input"
+            className="input"
             type="email"
             placeholder="Invite by email address..."
             value={email}

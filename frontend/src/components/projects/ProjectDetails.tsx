@@ -1,48 +1,42 @@
 import type { Project } from "../../types/project";
 
 const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 const ProjectDetails = ({ project }: { project: Project }) => {
   return (
     <div>
-      <h2 style={{ margin: "0 0 16px", fontSize: 20 }}>Project Details</h2>
-      <div className="proj-details-grid">
-        <dl className="proj-detail-card">
-          <dt>Title</dt>
-          <dd>{project.title}</dd>
-        </dl>
-        <dl className="proj-detail-card">
-          <dt>ID</dt>
-          <dd>#{project.id}</dd>
-        </dl>
-        <dl className="proj-detail-card">
-          <dt>Issues</dt>
-          <dd>{project.issue_count}</dd>
-        </dl>
-        <dl className="proj-detail-card">
-          <dt>Members</dt>
-          <dd>{project.members.length}</dd>
-        </dl>
-        <dl className="proj-detail-card">
-          <dt>Created</dt>
-          <dd>{formatDate(project.created_at)}</dd>
-        </dl>
-        <dl className="proj-detail-card">
-          <dt>Updated</dt>
-          <dd>{formatDate(project.updated_at)}</dd>
-        </dl>
+      <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 600, color: "var(--c-text-strong)" }}>Project Details</h2>
+      <div className="detail-grid">
+        <div className="detail-item">
+          <div className="detail-item__label">Title</div>
+          <div className="detail-item__value">{project.title}</div>
+        </div>
+        <div className="detail-item">
+          <div className="detail-item__label">ID</div>
+          <div className="detail-item__value" style={{ fontFamily: "var(--font-mono)" }}>#{project.id}</div>
+        </div>
+        <div className="detail-item">
+          <div className="detail-item__label">Issues</div>
+          <div className="detail-item__value">{project.issue_count}</div>
+        </div>
+        <div className="detail-item">
+          <div className="detail-item__label">Members</div>
+          <div className="detail-item__value">{project.members.length}</div>
+        </div>
+        <div className="detail-item">
+          <div className="detail-item__label">Created</div>
+          <div className="detail-item__value">{formatDate(project.created_at)}</div>
+        </div>
+        <div className="detail-item">
+          <div className="detail-item__label">Updated</div>
+          <div className="detail-item__value">{formatDate(project.updated_at)}</div>
+        </div>
         {project.description && (
-          <dl className="proj-detail-card" style={{ gridColumn: "1 / -1" }}>
-            <dt>Description</dt>
-            <dd style={{ whiteSpace: "pre-wrap" }}>{project.description}</dd>
-          </dl>
+          <div className="detail-item" style={{ gridColumn: "1 / -1" }}>
+            <div className="detail-item__label">Description</div>
+            <div className="detail-item__value" style={{ whiteSpace: "pre-wrap" }}>{project.description}</div>
+          </div>
         )}
       </div>
     </div>

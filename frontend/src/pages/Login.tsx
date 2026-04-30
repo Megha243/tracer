@@ -3,10 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import * as authApi from "../api/auth";
 import { extractErrorMessage } from "../utils/errors";
 import { useAuth } from "../auth/useAuth";
-import "./auth.css";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 type FieldErrors = Partial<Record<"email" | "password", string>>;
 
 const Login = () => {
@@ -14,33 +12,28 @@ const Login = () => {
   const { refresh, state } = useAuth();
 
   useEffect(() => {
-    if (state.status === "authenticated") {
-      navigate("/", { replace: true });
-    }
+    if (state.status === "authenticated") navigate("/", { replace: true });
   }, [navigate, state.status]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-
+  const [showPw, setShowPw] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const validate = (): FieldErrors => {
-    const next: FieldErrors = {};
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail) next.email = "Email is required.";
-    else if (!EMAIL_RE.test(trimmedEmail))
-      next.email = "Enter a valid email address.";
-    if (!password) next.password = "Password is required.";
-    return next;
+    const e: FieldErrors = {};
+    const trimmed = email.trim();
+    if (!trimmed) e.email = "Email is required.";
+    else if (!EMAIL_RE.test(trimmed)) e.email = "Enter a valid email address.";
+    if (!password) e.password = "Password is required.";
+    return e;
   };
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
-
     const fieldErrors = validate();
     setErrors(fieldErrors);
     if (Object.keys(fieldErrors).length > 0) return;
@@ -51,39 +44,27 @@ const Login = () => {
       await refresh();
       navigate("/", { replace: true });
     } catch (error) {
-      setFormError(
-        extractErrorMessage(error, "Invalid email or password."),
-      );
+      setFormError(extractErrorMessage(error, "Invalid email or password."));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <main className="auth-page">
-      <section className="auth-card" aria-labelledby="login-title">
-        <p className="auth-brand">Tracer</p>
-        <h1 className="auth-title" id="login-title">
-          Welcome back
-        </h1>
-        <p className="auth-subtitle">
-          Sign in to continue tracking your issues.
-        </p>
+    <main className="auth">
+      <section className="auth__card">
+        <p className="auth__brand">Tracer</p>
+        <h1 className="auth__title">Welcome back</h1>
+        <p className="auth__subtitle">Sign in to continue tracking your issues.</p>
 
-        {formError && (
-          <div className="auth-alert" role="alert">
-            {formError}
-          </div>
-        )}
+        {formError && <div className="alert alert--error">{formError}</div>}
 
-        <form className="auth-form" onSubmit={onSubmit} noValidate>
-          <div className="auth-field">
-            <label className="auth-label" htmlFor="login-email">
-              Email
-            </label>
+        <form className="auth__form" onSubmit={onSubmit} noValidate>
+          <div className="field">
+            <label className="field__label" htmlFor="login-email">Email</label>
             <input
               id="login-email"
-              className="auth-input"
+              className="input"
               type="email"
               inputMode="email"
               autoComplete="email"
@@ -91,80 +72,53 @@ const Login = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={Boolean(errors.email)}
-              aria-describedby={
-                errors.email ? "login-email-error" : undefined
-              }
               disabled={submitting}
-              required
               autoFocus
             />
-            {errors.email && (
-              <span className="auth-error" id="login-email-error">
-                {errors.email}
-              </span>
-            )}
+            {errors.email && <span className="field__error">{errors.email}</span>}
           </div>
 
-          <div className="auth-field">
-            <label className="auth-label" htmlFor="login-password">
-              Password
-            </label>
-            <div className="auth-input-wrapper">
+          <div className="field">
+            <label className="field__label" htmlFor="login-password">Password</label>
+            <div style={{ position: "relative" }}>
               <input
                 id="login-password"
-                className="auth-input auth-input--with-action"
-                type={showPassword ? "text" : "password"}
+                className="input"
+                type={showPw ? "text" : "password"}
                 autoComplete="current-password"
                 placeholder="Your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={Boolean(errors.password)}
-                aria-describedby={
-                  errors.password ? "login-password-error" : undefined
-                }
                 disabled={submitting}
-                required
+                style={{ paddingRight: 56 }}
               />
               <button
                 type="button"
-                className="auth-input-action"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                aria-pressed={showPassword}
+                className="auth__pw-toggle"
+                onClick={() => setShowPw((v) => !v)}
+                style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)" }}
               >
-                {showPassword ? "Hide" : "Show"}
+                {showPw ? "Hide" : "Show"}
               </button>
             </div>
-            {errors.password && (
-              <span className="auth-error" id="login-password-error">
-                {errors.password}
-              </span>
-            )}
+            {errors.password && <span className="field__error">{errors.password}</span>}
           </div>
 
-          <div className="auth-row">
+          <div className="auth__row">
             <span />
-            <Link to="/forgot-password" className="auth-link">
-              Forgot password?
-            </Link>
+            <Link to="/forgot-password" className="auth__link">Forgot password?</Link>
           </div>
 
-          <button
-            type="submit"
-            className="auth-submit"
-            disabled={submitting}
-            aria-busy={submitting}
-          >
-            {submitting && <span className="auth-spinner" aria-hidden="true" />}
-            {submitting ? "Signing in…" : "Sign in"}
+          <button type="submit" className="auth__submit" disabled={submitting}>
+            {submitting && <span className="auth__spinner" />}
+            {submitting ? "Signing in..." : "Sign in"}
           </button>
         </form>
 
-        <p className="auth-footer">
+        <p className="auth__footer">
           Don&apos;t have an account?{" "}
-          <Link to="/register" className="auth-link">
-            Create one
-          </Link>
+          <Link to="/register" className="auth__link">Create one</Link>
         </p>
       </section>
     </main>

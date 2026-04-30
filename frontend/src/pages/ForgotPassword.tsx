@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 
 import * as authApi from "../api/auth";
 import { extractErrorMessage } from "../utils/errors";
-import "./auth.css";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -24,19 +23,15 @@ const ForgotPassword = () => {
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-
     const fieldError = validate();
     setEmailError(fieldError);
     if (fieldError) return;
-
     setSubmitting(true);
     try {
       await authApi.forgotPassword(email.trim());
       setSubmitted(true);
     } catch (err) {
-      setError(
-        extractErrorMessage(err, "Something went wrong. Please try again."),
-      );
+      setError(extractErrorMessage(err, "Something went wrong. Please try again."));
     } finally {
       setSubmitting(false);
     }
@@ -44,18 +39,15 @@ const ForgotPassword = () => {
 
   if (submitted) {
     return (
-      <main className="auth-page">
-        <section className="auth-card">
-          <p className="auth-brand">Tracer</p>
-          <h1 className="auth-title">Check your email</h1>
-          <p className="auth-subtitle">
-            If an account exists for <strong>{email.trim()}</strong>, we sent a
-            password reset link. It expires in 1 hour.
+      <main className="auth">
+        <section className="auth__card">
+          <p className="auth__brand">Tracer</p>
+          <h1 className="auth__title">Check your email</h1>
+          <p className="auth__subtitle">
+            If an account exists for <strong>{email.trim()}</strong>, we sent a password reset link. It expires in 1 hour.
           </p>
-          <p className="auth-footer">
-            <Link to="/login" className="auth-link">
-              Back to sign in
-            </Link>
+          <p className="auth__footer">
+            <Link to="/login" className="auth__link">Back to sign in</Link>
           </p>
         </section>
       </main>
@@ -63,31 +55,20 @@ const ForgotPassword = () => {
   }
 
   return (
-    <main className="auth-page">
-      <section className="auth-card" aria-labelledby="forgot-title">
-        <p className="auth-brand">Tracer</p>
-        <h1 className="auth-title" id="forgot-title">
-          Forgot your password?
-        </h1>
-        <p className="auth-subtitle">
-          Enter the email associated with your account and we'll send a reset
-          link.
-        </p>
+    <main className="auth">
+      <section className="auth__card" aria-labelledby="forgot-title">
+        <p className="auth__brand">Tracer</p>
+        <h1 className="auth__title" id="forgot-title">Forgot your password?</h1>
+        <p className="auth__subtitle">Enter the email associated with your account and we'll send a reset link.</p>
 
-        {error && (
-          <div className="auth-alert" role="alert">
-            {error}
-          </div>
-        )}
+        {error && <div className="alert alert--error" role="alert">{error}</div>}
 
-        <form className="auth-form" onSubmit={onSubmit} noValidate>
-          <div className="auth-field">
-            <label className="auth-label" htmlFor="forgot-email">
-              Email
-            </label>
+        <form className="auth__form" onSubmit={onSubmit} noValidate>
+          <div className="field">
+            <label className="field__label" htmlFor="forgot-email">Email</label>
             <input
               id="forgot-email"
-              className="auth-input"
+              className="input"
               type="email"
               inputMode="email"
               autoComplete="email"
@@ -100,29 +81,18 @@ const ForgotPassword = () => {
               required
               autoFocus
             />
-            {emailError && (
-              <span className="auth-error" id="forgot-email-error">
-                {emailError}
-              </span>
-            )}
+            {emailError && <span className="field__error" id="forgot-email-error">{emailError}</span>}
           </div>
 
-          <button
-            type="submit"
-            className="auth-submit"
-            disabled={submitting}
-            aria-busy={submitting}
-          >
-            {submitting && <span className="auth-spinner" aria-hidden="true" />}
+          <button type="submit" className="auth__submit" disabled={submitting} aria-busy={submitting}>
+            {submitting && <span className="auth__spinner" aria-hidden="true" />}
             {submitting ? "Sending..." : "Send reset link"}
           </button>
         </form>
 
-        <p className="auth-footer">
+        <p className="auth__footer">
           Remember your password?{" "}
-          <Link to="/login" className="auth-link">
-            Sign in
-          </Link>
+          <Link to="/login" className="auth__link">Sign in</Link>
         </p>
       </section>
     </main>

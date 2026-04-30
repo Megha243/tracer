@@ -14,17 +14,11 @@ const ProjectSettings = ({ project, onUpdateProject, onDeleteProject }: Props) =
   const [error, setError] = useState<string | null>(null);
 
   const handleSave = async () => {
-    if (!title.trim()) {
-      setError("Title is required.");
-      return;
-    }
+    if (!title.trim()) { setError("Title is required."); return; }
     setSaving(true);
     setError(null);
     try {
-      await onUpdateProject({
-        title: title.trim(),
-        description: description.trim() || null,
-      });
+      await onUpdateProject({ title: title.trim(), description: description.trim() || null });
     } catch {
       setError("Failed to update project.");
     } finally {
@@ -33,75 +27,38 @@ const ProjectSettings = ({ project, onUpdateProject, onDeleteProject }: Props) =
   };
 
   const handleDelete = async () => {
-    if (
-      !window.confirm(
-        `Are you sure you want to delete "${project.title}"? This cannot be undone.`,
-      )
-    ) return;
+    if (!window.confirm(`Are you sure you want to delete "${project.title}"? This cannot be undone.`)) return;
     await onDeleteProject();
   };
 
   return (
     <div>
-      <h2 style={{ margin: "0 0 16px", fontSize: 20 }}>Settings</h2>
+      <h2 style={{ margin: "0 0 12px", fontSize: 16, fontWeight: 600, color: "var(--c-text-strong)" }}>Settings</h2>
 
-      {error && (
-        <div className="proj-alert" role="alert" style={{ marginBottom: 12 }}>
-          <span>{error}</span>
-        </div>
-      )}
+      {error && <div className="alert alert--error" role="alert" style={{ marginBottom: 12 }}>{error}</div>}
 
-      <div className="proj-form" style={{ maxWidth: 480 }}>
-        <div className="proj-field">
-          <label className="proj-label" htmlFor="settings-title">Title</label>
-          <input
-            id="settings-title"
-            className="proj-input"
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
+      <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 480 }}>
+        <div className="field">
+          <label className="field__label" htmlFor="settings-title">Title</label>
+          <input id="settings-title" className="input" type="text" value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
 
-        <div className="proj-field">
-          <label className="proj-label" htmlFor="settings-desc">Description</label>
-          <textarea
-            id="settings-desc"
-            className="proj-textarea"
-            rows={3}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
+        <div className="field">
+          <label className="field__label" htmlFor="settings-desc">Description</label>
+          <textarea id="settings-desc" className="textarea" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
 
-        <div className="proj-form-actions">
-          <button
-            type="button"
-            className="proj-btn"
-            disabled={saving}
-            onClick={() => void handleSave()}
-          >
+        <div>
+          <button type="button" className="btn btn--primary" disabled={saving} onClick={() => void handleSave()}>
             {saving ? "Saving..." : "Save Changes"}
           </button>
         </div>
       </div>
 
-      <hr style={{ margin: "32px 0", borderColor: "var(--panel-border)" }} />
-
-      <div>
-        <h3 style={{ margin: "0 0 8px", fontSize: 16, color: "var(--danger)" }}>
-          Danger Zone
-        </h3>
-        <p style={{ margin: "0 0 12px", fontSize: 13, color: "var(--text-soft)" }}>
-          Deleting a project removes all its issues and members. This action cannot be undone.
-        </p>
-        <button
-          type="button"
-          className="proj-btn proj-btn--danger"
-          onClick={() => void handleDelete()}
-        >
-          Delete Project
-        </button>
+      <div className="danger-zone" style={{ marginTop: 28 }}>
+        <h3 style={{ margin: "0 0 6px", fontSize: 14, fontWeight: 600, color: "var(--c-danger)" }}>Danger Zone</h3>
+        <p>Deleting a project removes all its issues and members. This action cannot be undone.</p>
+        <button type="button" className="btn btn--danger" onClick={() => void handleDelete()}>Delete Project</button>
       </div>
     </div>
   );
