@@ -1,21 +1,16 @@
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
 
-/**
- * Top header bar shown across every authenticated page.
- * Wireframe: page title on left, user avatar + name on right.
- */
-
 const TITLE_MAP: Record<string, string> = {
   "/": "Home",
   "/projects": "Projects",
-  "/projects/new": "Create Project",
+  "/projects/new": "New Project",
   "/profile": "Profile",
 };
 
 function resolveTitle(pathname: string): string {
   if (TITLE_MAP[pathname]) return TITLE_MAP[pathname];
-  if (pathname.startsWith("/projects/")) return "Project Issues";
+  if (pathname.startsWith("/projects/")) return "Project";
   return "Home";
 }
 

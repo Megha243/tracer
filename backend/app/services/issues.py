@@ -10,6 +10,7 @@ from app.core.cache import cache_get, cache_invalidate, cache_set, make_cache_ke
 from app.models.issue import ALLOWED_STATUS_TRANSITIONS, Issue, IssueStatus
 from app.models.user import User, UserRole
 from app.repositories.issue import IssueRepository
+from app.repositories.project import ProjectRepository
 from app.schemas.issue import IssueCreate, IssueRead, IssueUpdate
 
 logger = logging.getLogger(__name__)
@@ -97,16 +98,25 @@ class IssueService:
 
     async def update(self, *, issue_id: int, data: IssueUpdate, current_user: User) -> Issue:
         issue = await self.get(issue_id=issue_id)
-        # Owners can update any issue; assignee and creator can also update
-        if (
-            UserRole(current_user.role) != UserRole.OWNER
-            and issue.created_by != current_user.id
-            and issue.assignee_id != current_user.id
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only the issue creator, assignee, or an owner can update this issue",
-            )
+        # Owners, assignee, and creator can always update.
+        # Any project member is also allowed (e.g. drag-and-drop status change).
+        is_privileged = (
+            UserRole(current_user.role) == UserRole.OWNER
+            or issue.created_by == current_user.id
+            or issue.assignee_id == current_user.id
+        )
+        if not is_privileged:
+            is_member = issue.project_id is not None and await ProjectRepository(
+                self.db,
+            ).is_member(project_id=issue.project_id, user_id=current_user.id)
+            if not is_member:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=(
+                        "Only project members, the issue creator,"
+                        " assignee, or an owner can update this issue"
+                    ),
+                )
 
         if data.status is not None:
             self._validate_status_transition(

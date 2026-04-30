@@ -122,16 +122,29 @@ class ProjectService:
             project_id=project_id, offset=offset, limit=limit
         )
         result = []
+        owner_found = False
         for m in members:
             user = await self.users.get_by_id(m.user_id)
+            is_owner = m.user_id == project.created_by
+            if is_owner:
+                owner_found = True
             result.append(
                 {
                     "user_id": m.user_id,
                     "username": user.username if user else None,
                     "added_at": m.added_at,
-                    "is_owner": m.user_id == project.created_by,
+                    "is_owner": is_owner,
                 }
             )
+        # Ensure the owner always appears even if not in project_members
+        if not owner_found and offset == 0:
+            owner = await self.users.get_by_id(project.created_by)
+            result.insert(0, {
+                "user_id": project.created_by,
+                "username": owner.username if owner else None,
+                "added_at": project.created_at,
+                "is_owner": True,
+            })
         return result
 
     async def remove_member(
@@ -187,15 +200,28 @@ class ProjectService:
         ])
         issue_count = await self.repo.get_issue_count(project.id)
         members = []
+        owner_found = False
         for m in project.members:
             username = None
             if hasattr(m, "user") and m.user is not None:
                 username = m.user.username
+            is_owner = m.user_id == project.created_by
+            if is_owner:
+                owner_found = True
             members.append({
                 "user_id": m.user_id,
                 "username": username,
                 "added_at": m.added_at,
-                "is_owner": m.user_id == project.created_by,
+                "is_owner": is_owner,
+            })
+        # Ensure the owner always appears even if not in project_members
+        if not owner_found:
+            owner = await self.users.get_by_id(project.created_by)
+            members.insert(0, {
+                "user_id": project.created_by,
+                "username": owner.username if owner else None,
+                "added_at": project.created_at,
+                "is_owner": True,
             })
         return {
             "id": project.id,

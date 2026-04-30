@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Header, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -25,9 +25,10 @@ async def invite_member(
     body: InvitationCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    origin: str | None = Header(default=None),
 ) -> InvitationRead:
     return await InvitationService(db).invite_member(
-        project_id=project_id, email=body.email, current_user=current_user
+        project_id=project_id, email=body.email, current_user=current_user, origin=origin
     )
 
 
