@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC
 from uuid import UUID
 
 from sqlalchemy import select, update
@@ -72,9 +73,10 @@ class InvitationRepository:
         await self.db.commit()
 
     async def accept(self, *, invitation: ProjectInvitation, user_id: UUID) -> None:
-        from sqlalchemy import func as sa_func
+        from datetime import datetime
 
         invitation.status = InvitationStatus.ACCEPTED.value
         invitation.invitee_id = user_id
-        invitation.resolved_at = sa_func.now()
+        invitation.resolved_at = datetime.now(UTC)
         await self.db.commit()
+        await self.db.refresh(invitation)

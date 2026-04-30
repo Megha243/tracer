@@ -8,6 +8,7 @@ import type {
   ProjectCreateRequest,
   ProjectUpdateRequest,
   ProjectMember,
+  ProjectInvitation,
 } from "../types/project";
 import type { Issue } from "../types/api";
 import type { IssueCreateRequest, IssueUpdateRequest } from "../types/api";
@@ -101,5 +102,48 @@ export async function removeProjectMember(
   });
 }
 
+// ---------------------------------------------------------------------------
+// Project Invitations
+// ---------------------------------------------------------------------------
+
+export async function inviteProjectMember(
+  projectId: number,
+  email: string,
+): Promise<ProjectInvitation> {
+  const { data } = await api.post<ProjectInvitation>(
+    `/projects/${projectId}/invitations`,
+    { email },
+  );
+  return data;
+}
+
+export async function listPendingInvitations(
+  projectId: number,
+  offset = 0,
+  limit = 20,
+): Promise<ProjectInvitation[]> {
+  const { data } = await api.get<ProjectInvitation[]>(
+    `/projects/${projectId}/invitations`,
+    { params: { offset, limit } },
+  );
+  return data;
+}
+
+export async function revokeInvitation(
+  projectId: number,
+  invitationId: number,
+): Promise<void> {
+  await api.delete(`/projects/${projectId}/invitations/${invitationId}`);
+}
+
+export async function acceptInvitation(token: string): Promise<ProjectInvitation> {
+  const { data } = await api.post<ProjectInvitation>(
+    `/invitations/accept`,
+    null,
+    { params: { token } },
+  );
+  return data;
+}
+
 // Re-export types for convenience
-export type { Project, ProjectMember };
+export type { Project, ProjectMember, ProjectInvitation };

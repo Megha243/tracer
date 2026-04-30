@@ -32,10 +32,14 @@ const SideNav = ({ theme, onToggleTheme }: SideNavProps) => {
   return (
     <aside className="snav" aria-label="Primary">
       <div className="snav__brand">
-        <div className="snav__mark" aria-hidden="true" />
+        <div className="snav__mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M3 8l4 4 6-8" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+        </div>
         <div className="snav__brandText">
-          <div className="snav__name">ProjectApp</div>
-          <div className="snav__tag">Tracer</div>
+          <div className="snav__name">Tracer</div>
+          <div className="snav__tag">Issue Tracker</div>
         </div>
       </div>
 
@@ -55,19 +59,19 @@ const SideNav = ({ theme, onToggleTheme }: SideNavProps) => {
         ))}
       </nav>
 
-      <button
-        type="button"
-        className="snav__themeToggle"
-        onClick={onToggleTheme}
-        aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
-      >
-        <span className="snav__themeToggleLabel">Theme</span>
-        <span className="snav__themeToggleValue">
-          {theme === "light" ? "Light" : "Dark"}
-        </span>
-      </button>
-
       <div className="snav__footer">
+        <button
+          type="button"
+          className="snav__themeToggle"
+          onClick={onToggleTheme}
+          aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
+        >
+          <span className="snav__themeToggleLabel">Theme</span>
+          <span className="snav__themeToggleValue">
+            {theme === "light" ? "Light" : "Dark"}
+          </span>
+        </button>
+
         {loading ? (
           <span className="snav__metaMuted">Checking session...</span>
         ) : (
@@ -77,7 +81,7 @@ const SideNav = ({ theme, onToggleTheme }: SideNavProps) => {
             onClick={() => void onLogout()}
             style={{ width: "100%" }}
           >
-            Logout
+            Sign out
           </button>
         )}
       </div>

@@ -9,7 +9,6 @@ import {
   deleteProjectIssue,
   updateProject,
   deleteProject as deleteProjectApi,
-  addProjectMember,
   removeProjectMember,
 } from "../api/projects";
 import type { Project } from "../types/project";
@@ -145,12 +144,6 @@ const ProjectDetail = () => {
   };
 
   // Member actions
-  const handleAddMember = async (email: string) => {
-    if (projectId == null) return;
-    await addProjectMember(projectId, email);
-    await loadData();
-  };
-
   const handleRemoveMember = async (memberId: string) => {
     if (projectId == null) return;
     await removeProjectMember(projectId, memberId);
@@ -338,9 +331,9 @@ const ProjectDetail = () => {
           )}
           {tab === "members" && (
             <ProjectMembers
+              projectId={project.id}
               members={project.members}
               isOwner={isOwner}
-              onAddMember={handleAddMember}
               onRemoveMember={handleRemoveMember}
             />
           )}

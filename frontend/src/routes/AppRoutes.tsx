@@ -11,6 +11,7 @@ import Profile from "../pages/Profile";
 import Projects from "../pages/Projects";
 import CreateProject from "../pages/CreateProject";
 import ProjectDetail from "../pages/ProjectDetail";
+import AcceptInvitation from "../pages/AcceptInvitation";
 import NotFound from "../pages/NotFound";
 
 const AppRoutes = () => {
@@ -28,6 +29,7 @@ const AppRoutes = () => {
         <Route path="/projects" element={<Projects />} />
         <Route path="/projects/new" element={<CreateProject />} />
         <Route path="/projects/:id" element={<ProjectDetail />} />
+        <Route path="/invitations/accept" element={<AcceptInvitation />} />
       </Route>
 
       <Route path="*" element={<NotFound />} />
