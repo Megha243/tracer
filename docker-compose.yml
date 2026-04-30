@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------------------
 # Tracer — local development compose
 #
-# One service only: the FastAPI backend. The database is Supabase (managed,
+# One service only: the FastAPI backend. The database is render (managed,
 # shared across the team); we intentionally don't run Postgres locally, so
 # the whole team works against the same data.
 #

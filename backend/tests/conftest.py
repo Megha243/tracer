@@ -29,10 +29,14 @@ def _reset_rate_limiter():
     The limiter lives on app.state and its storage is module-level, so
     without a reset the 5/minute login limit would bleed across tests.
     """
-    storage = getattr(app.state.limiter, "_storage", None)
-    if storage is not None and hasattr(storage, "reset"):
-        storage.reset()
+    from app.core.rate_limit import limiter
+
+    # Temporarily disable the rate limiter for most tests to prevent
+    # state bleeding across tests when backed by external Redis.
+    original_enabled = limiter.enabled
+    limiter.enabled = False
     yield
+    limiter.enabled = original_enabled
 
 
 @pytest.fixture(scope="session")

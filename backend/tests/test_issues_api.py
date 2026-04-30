@@ -260,3 +260,224 @@ def test_pagination_rejects_limit_zero(client: TestClient, auth_tokens: dict) ->
 def test_pagination_rejects_limit_over_max(client: TestClient, auth_tokens: dict) -> None:
     r = client.get("/api/v1/issues?limit=999", headers=_auth_header(auth_tokens))
     assert r.status_code == 422
+
+
+# ── PUT (full replace) tests ──────────────────────────────────────────────────
+
+
+def test_put_replaces_issue(client: TestClient, auth_tokens: dict) -> None:
+    """PUT /issues/{id} should fully replace the issue fields."""
+    user_id = _get_user_id(client, auth_tokens)
+    headers = _auth_header(auth_tokens)
+
+    # Create
+    r = client.post(
+        "/api/v1/issues",
+        json={
+            "title": "Original title",
+            "description": "Original desc",
+            "status": "open",
+            "priority": "low",
+            "assignee_id": user_id,
+        },
+        headers=headers,
+    )
+    assert r.status_code == 201
+    issue_id = r.json()["id"]
+
+    # PUT full replacement
+    r = client.put(
+        f"/api/v1/issues/{issue_id}",
+        json={
+            "title": "Replaced title",
+            "description": "Replaced desc",
+            "status": "in_progress",
+            "priority": "critical",
+            "assignee_id": user_id,
+        },
+        headers=headers,
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["title"] == "Replaced title"
+    assert body["description"] == "Replaced desc"
+    assert body["status"] == "in_progress"
+    assert body["priority"] == "critical"
+
+
+def test_put_issue_not_found_404(client: TestClient, auth_tokens: dict) -> None:
+    user_id = _get_user_id(client, auth_tokens)
+    r = client.put(
+        "/api/v1/issues/99999",
+        json={
+            "title": "Ghost",
+            "description": "d",
+            "assignee_id": user_id,
+        },
+        headers=_auth_header(auth_tokens),
+    )
+    assert r.status_code == 404
+
+
+def test_put_requires_all_fields(client: TestClient, auth_tokens: dict) -> None:
+    """PUT uses IssueCreate schema, so title + description + assignee_id required."""
+    user_id = _get_user_id(client, auth_tokens)
+    headers = _auth_header(auth_tokens)
+
+    r = client.post(
+        "/api/v1/issues",
+        json={
+            "title": "For put test",
+            "description": "d",
+            "assignee_id": user_id,
+        },
+        headers=headers,
+    )
+    assert r.status_code == 201
+    issue_id = r.json()["id"]
+
+    # Missing required fields → 422
+    r = client.put(
+        f"/api/v1/issues/{issue_id}",
+        json={"title": "Only title"},
+        headers=headers,
+    )
+    assert r.status_code == 422
+
+
+# ── Permission tests ──────────────────────────────────────────────────────────
+
+
+def _register_and_verify(client: TestClient, email: str, username: str) -> dict:
+    """Register and verify a user, return their token dict."""
+    from uuid import UUID
+
+    import anyio
+
+    from app.core.database import get_db
+    from app.repositories.user import UserRepository
+
+    payload = {"email": email, "username": username, "password": "password123"}
+    r = client.post("/api/v1/auth/register", json=payload)
+    assert r.status_code == 201, r.text
+    user_id = UUID(r.json()["id"])
+
+    async def _verify():
+        override = client.app.dependency_overrides[get_db]
+        async for db in override():
+            user = await UserRepository(db).get_by_id(user_id)
+            assert user is not None
+            user.is_verified = True
+            await UserRepository(db).update(user=user)
+            break
+
+    anyio.run(_verify)
+
+    r = client.post(
+        "/api/v1/auth/login",
+        data={"username": email, "password": "password123"},
+    )
+    assert r.status_code == 200, r.text
+    tokens = r.json()
+    client.cookies.clear()
+    return tokens
+
+
+def test_assignee_can_update_issue(client: TestClient, auth_tokens: dict) -> None:
+    """An assignee (not creator) should be able to PATCH the issue."""
+    headers = _auth_header(auth_tokens)
+    bob_tokens = _register_and_verify(client, "issuebob@example.com", "issuebob")
+    bob_id = _get_user_id(client, bob_tokens)
+
+    # Alice creates an issue assigned to Bob
+    r = client.post(
+        "/api/v1/issues",
+        json={
+            "title": "Assigned to Bob",
+            "description": "d",
+            "assignee_id": bob_id,
+        },
+        headers=headers,
+    )
+    assert r.status_code == 201
+    issue_id = r.json()["id"]
+
+    # Bob updates the issue
+    bob_headers = _auth_header(bob_tokens)
+    r = client.patch(
+        f"/api/v1/issues/{issue_id}",
+        json={"status": "in_progress"},
+        headers=bob_headers,
+    )
+    assert r.status_code == 200
+    assert r.json()["status"] == "in_progress"
+
+
+def test_unrelated_user_cannot_delete_issue(
+    client: TestClient, auth_tokens: dict
+) -> None:
+    """A user who is neither creator nor assignee cannot delete."""
+    headers = _auth_header(auth_tokens)
+    user_id = _get_user_id(client, auth_tokens)
+    eve_tokens = _register_and_verify(client, "issueeve@example.com", "issueeve")
+
+    # Alice creates issue assigned to herself
+    r = client.post(
+        "/api/v1/issues",
+        json={"title": "Private", "description": "d", "assignee_id": user_id},
+        headers=headers,
+    )
+    assert r.status_code == 201
+    issue_id = r.json()["id"]
+
+    # Eve tries to delete → 403
+    eve_headers = _auth_header(eve_tokens)
+    r = client.delete(f"/api/v1/issues/{issue_id}", headers=eve_headers)
+    assert r.status_code == 403
+
+
+def test_owner_role_can_delete_any_issue(
+    client: TestClient, auth_tokens: dict
+) -> None:
+    """A user with OWNER role can delete any issue."""
+    from uuid import UUID
+
+    import anyio
+
+    from app.core.database import get_db
+    from app.repositories.user import UserRepository
+
+    headers = _auth_header(auth_tokens)
+    user_id = _get_user_id(client, auth_tokens)
+
+    # Create an issue as alice
+    r = client.post(
+        "/api/v1/issues",
+        json={"title": "Owner delete test", "description": "d", "assignee_id": user_id},
+        headers=headers,
+    )
+    assert r.status_code == 201
+    issue_id = r.json()["id"]
+
+    # Create an OWNER user
+    owner_tokens = _register_and_verify(
+        client, "issueowner@example.com", "issueowner"
+    )
+    owner_id = UUID(_get_user_id(client, owner_tokens))
+
+    async def _promote():
+        override = client.app.dependency_overrides[get_db]
+        async for db in override():
+            user = await UserRepository(db).get_by_id(owner_id)
+            user.role = "owner"
+            await UserRepository(db).update(user=user)
+            break
+
+    anyio.run(_promote)
+
+    # Owner deletes alice's issue
+    r = client.delete(
+        f"/api/v1/issues/{issue_id}",
+        headers=_auth_header(owner_tokens),
+    )
+    assert r.status_code == 204

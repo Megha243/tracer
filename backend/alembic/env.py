@@ -72,7 +72,7 @@ def run_migrations_offline() -> None:
 def do_run_migrations(connection: Connection) -> None:
     """Synchronous inner body executed inside ``connection.run_sync``.
 
-    The runtime database is Postgres (Supabase), so we don't need
+    The runtime database is Postgres (Render), so we don't need
     ``render_as_batch`` — that flag existed purely to emulate ALTER
     TABLE for SQLite, which we no longer target.
     """
