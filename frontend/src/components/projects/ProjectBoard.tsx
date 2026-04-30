@@ -1,4 +1,5 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, memo } from "react";
+import { List } from "react-window";
 import type { Issue } from "../../types/api";
 import type { ProjectMember } from "../../types/project";
 
@@ -22,8 +23,35 @@ const COLUMNS: Column[] = [
 
 const PRIORITIES: Issue["priority"][] = ["low", "medium", "high", "critical"];
 const PRIORITY_ORDER: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+const CARD_HEIGHT = 76;
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// Virtualized card row
+const CardRow = memo(({ index, style, data }: { index: number; style: React.CSSProperties; data: { items: Issue[]; onView: (i: Issue) => void; onDragStart: (id: number) => void; onDragEnd: () => void } }) => {
+  const issue = data.items[index];
+  return (
+    <div style={{ ...style, padding: "0 0 6px" }}>
+      <div
+        className="board__card"
+        draggable
+        onDragStart={() => data.onDragStart(issue.id)}
+        onDragEnd={data.onDragEnd}
+        onClick={() => data.onView(issue)}
+        onKeyDown={(e) => { if (e.key === "Enter") data.onView(issue); }}
+        role="button"
+        tabIndex={0}
+      >
+        <div className="board__card-title">{issue.title}</div>
+        <div className="board__card-meta">
+          <span className={`badge badge--${issue.priority}`}>{capitalize(issue.priority)}</span>
+          {issue.assignee_name && <span>{issue.assignee_name}</span>}
+          <span style={{ marginLeft: "auto", fontFamily: "var(--font-mono)", fontSize: 11 }}>#{issue.id}</span>
+        </div>
+      </div>
+    </div>
+  );
+});
 
 const ProjectBoard = ({ issues, members, onCreateIssue, onViewIssue, onStatusChange }: Props) => {
   const [search, setSearch] = useState("");
@@ -109,6 +137,16 @@ const ProjectBoard = ({ issues, members, onCreateIssue, onViewIssue, onStatusCha
               <div className="board__empty">
                 {dragOverCol === col.key ? "Drop here" : "No issues"}
               </div>
+            ) : col.items.length > 20 ? (
+              <List
+                height={Math.min(col.items.length * CARD_HEIGHT, 500)}
+                width="100%"
+                itemCount={col.items.length}
+                itemSize={CARD_HEIGHT}
+                itemData={{ items: col.items, onView: onViewIssue, onDragStart, onDragEnd }}
+              >
+                {CardRow}
+              </List>
             ) : (
               col.items.map((issue) => (
                 <div
@@ -140,4 +178,4 @@ const ProjectBoard = ({ issues, members, onCreateIssue, onViewIssue, onStatusCha
   );
 };
 
-export default ProjectBoard;
+export default memo(ProjectBoard);

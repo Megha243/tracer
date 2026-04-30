@@ -10,7 +10,7 @@ default:
       files:
         - frontend/package-lock.json
     paths:
-      - frontend/node_modules
+      - frontend/.npm-cache
 
 frontend-lint:
   stage: lint
@@ -21,7 +21,7 @@ frontend-lint:
         - .gitlab-ci.yml
   script:
     - cd frontend
-    - npm ci
+    - npm ci --cache .npm-cache
     - npm run lint
 
 frontend-test:
@@ -33,7 +33,7 @@ frontend-test:
         - .gitlab-ci.yml
   script:
     - cd frontend
-    - npm ci
+    - npm ci --cache .npm-cache
     - npm test
 
 backend-lint:
@@ -130,7 +130,7 @@ frontend-build:
         - .gitlab-ci.yml
   script:
     - cd frontend
-    - npm ci
+    - npm ci --cache .npm-cache
     - npm run build
   artifacts:
     paths:

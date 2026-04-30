@@ -5,17 +5,17 @@ import AppRoutes from "./AppRoutes";
 import { renderWithRouter } from "../test/renderWithRouter";
 
 describe("routes", () => {
-  it("renders login page", () => {
+  it("renders login page", async () => {
     renderWithRouter(<AppRoutes />, { initialEntries: ["/login"] });
     expect(
-      screen.getByRole("heading", { name: /welcome back/i }),
+      await screen.findByRole("heading", { name: /welcome back/i }),
     ).toBeInTheDocument();
   });
 
-  it("renders register page", () => {
+  it("renders register page", async () => {
     renderWithRouter(<AppRoutes />, { initialEntries: ["/register"] });
     expect(
-      screen.getByRole("heading", { name: /create your account/i }),
+      await screen.findByRole("heading", { name: /create your account/i }),
     ).toBeInTheDocument();
   });
 
@@ -30,10 +30,10 @@ describe("routes", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders not found page", () => {
+  it("renders not found page", async () => {
     renderWithRouter(<AppRoutes />, { initialEntries: ["/does-not-exist"] });
     expect(
-      screen.getByRole("heading", { name: /page not found/i }),
+      await screen.findByRole("heading", { name: /page not found/i }),
     ).toBeInTheDocument();
   });
 });

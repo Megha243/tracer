@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useMemo, memo } from "react";
 import type { Comment } from "../../types/api";
 import { useAuth } from "../../auth/useAuth";
-import { listComments, createComment, updateComment, deleteComment } from "../../api/comments";
+import { useComments, useCreateComment, useUpdateComment, useDeleteComment } from "../../hooks/useDataQueries";
 
 type CommentNode = Comment & { replies: CommentNode[] };
 type Props = { issueId: number; projectOwnerId?: string | null };
@@ -35,35 +35,35 @@ function countAll(nodes: CommentNode[]): number {
   return t;
 }
 
-function CommentItem({ comment, depth, issueId, currentUserId, projectOwnerId, onRefresh }: {
-  comment: CommentNode; depth: number; issueId: number; currentUserId: string | null; projectOwnerId?: string | null; onRefresh: () => void;
-}) {
+const CommentItem = memo(({ comment, depth, issueId, currentUserId, projectOwnerId }: {
+  comment: CommentNode; depth: number; issueId: number; currentUserId: string | null; projectOwnerId?: string | null;
+}) => {
   const [replying, setReplying] = useState(false);
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState("");
   const [editBody, setEditBody] = useState(comment.body);
-  const [busy, setBusy] = useState(false);
+
+  const createMut = useCreateComment(issueId);
+  const updateMut = useUpdateComment(issueId);
+  const deleteMut = useDeleteComment(issueId);
 
   const canModify = currentUserId != null && (currentUserId === String(comment.author_id) || currentUserId === projectOwnerId);
+  const busy = createMut.isPending || updateMut.isPending || deleteMut.isPending;
 
   const handleReply = async () => {
     if (!body.trim()) return;
-    setBusy(true);
-    try { await createComment(issueId, { body: body.trim(), parent_id: comment.id }); setBody(""); setReplying(false); onRefresh(); }
-    finally { setBusy(false); }
+    await createMut.mutateAsync({ body: body.trim(), parent_id: comment.id });
+    setBody(""); setReplying(false);
   };
 
   const handleEdit = async () => {
     if (!editBody.trim()) return;
-    setBusy(true);
-    try { await updateComment(issueId, comment.id, { body: editBody.trim() }); setEditing(false); onRefresh(); }
-    finally { setBusy(false); }
+    await updateMut.mutateAsync({ commentId: comment.id, data: { body: editBody.trim() } });
+    setEditing(false);
   };
 
-  const handleDelete = async () => {
-    setBusy(true);
-    try { await deleteComment(issueId, comment.id); onRefresh(); }
-    finally { setBusy(false); }
+  const handleDelete = () => {
+    deleteMut.mutate(comment.id);
   };
 
   return (
@@ -94,7 +94,7 @@ function CommentItem({ comment, depth, issueId, currentUserId, projectOwnerId, o
             {canModify && (
               <>
                 <button type="button" className="comment__action-btn" onClick={() => { setEditing(true); setEditBody(comment.body); }}>Edit</button>
-                <button type="button" className="comment__action-btn comment__action-btn--danger" disabled={busy} onClick={() => void handleDelete()}>Delete</button>
+                <button type="button" className="comment__action-btn comment__action-btn--danger" disabled={busy} onClick={handleDelete}>Delete</button>
               </>
             )}
           </div>
@@ -112,56 +112,51 @@ function CommentItem({ comment, depth, issueId, currentUserId, projectOwnerId, o
       )}
 
       {comment.replies.map((child) => (
-        <CommentItem key={child.id} comment={child} depth={depth + 1} issueId={issueId} currentUserId={currentUserId} projectOwnerId={projectOwnerId} onRefresh={onRefresh} />
+        <CommentItem key={child.id} comment={child} depth={depth + 1} issueId={issueId} currentUserId={currentUserId} projectOwnerId={projectOwnerId} />
       ))}
     </div>
   );
-}
+});
 
 const IssueComments = ({ issueId, projectOwnerId }: Props) => {
   const { state: authState } = useAuth();
   const currentUserId = authState.status === "authenticated" ? authState.user.id : null;
-  const [comments, setComments] = useState<CommentNode[]>([]);
-  const [loading, setLoading] = useState(true);
+
+  const { data: rawComments = [], isLoading: loading } = useComments(issueId);
+  const createMut = useCreateComment(issueId);
+
   const [newBody, setNewBody] = useState("");
-  const [posting, setPosting] = useState(false);
 
-  const refresh = useCallback(async () => {
-    try { setComments(buildTree(await listComments(issueId))); }
-    finally { setLoading(false); }
-  }, [issueId]);
-
-  useEffect(() => { void refresh(); }, [refresh]);
+  const tree = useMemo(() => buildTree(rawComments), [rawComments]);
 
   const handlePost = async () => {
     if (!newBody.trim()) return;
-    setPosting(true);
-    try { await createComment(issueId, { body: newBody.trim() }); setNewBody(""); await refresh(); }
-    finally { setPosting(false); }
+    await createMut.mutateAsync({ body: newBody.trim() });
+    setNewBody("");
   };
 
   return (
     <div className="comments">
       <h3 className="comments__title">
-        Comments <span className="comments__count">{countAll(comments)}</span>
+        Comments <span className="comments__count">{countAll(tree)}</span>
       </h3>
 
       {loading ? (
         <p style={{ fontSize: 13, color: "var(--c-text-muted)" }}>Loading...</p>
-      ) : comments.length === 0 ? (
+      ) : tree.length === 0 ? (
         <p style={{ fontSize: 13, color: "var(--c-text-muted)" }}>No comments yet.</p>
       ) : (
         <div className="comments__list">
-          {comments.map((c) => (
-            <CommentItem key={c.id} comment={c} depth={0} issueId={issueId} currentUserId={currentUserId} projectOwnerId={projectOwnerId} onRefresh={() => void refresh()} />
+          {tree.map((c) => (
+            <CommentItem key={c.id} comment={c} depth={0} issueId={issueId} currentUserId={currentUserId} projectOwnerId={projectOwnerId} />
           ))}
         </div>
       )}
 
       <div className="comments__form">
         <textarea className="textarea" placeholder="Add a comment..." rows={3} value={newBody} onChange={(e) => setNewBody(e.target.value)} style={{ minHeight: 60 }} />
-        <button type="button" className="btn btn--primary btn--sm" disabled={posting || !newBody.trim()} onClick={() => void handlePost()}>
-          {posting ? "Posting..." : "Comment"}
+        <button type="button" className="btn btn--primary btn--sm" disabled={createMut.isPending || !newBody.trim()} onClick={() => void handlePost()}>
+          {createMut.isPending ? "Posting..." : "Comment"}
         </button>
       </div>
     </div>

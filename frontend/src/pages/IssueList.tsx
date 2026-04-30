@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import * as issuesApi from "../api/issues";
-import type { Issue, IssuePriority, IssueStatus } from "../types/api";
-import { extractErrorMessage } from "../utils/errors";
+import { useIssues } from "../hooks/useDataQueries";
+import type { IssuePriority, IssueStatus } from "../types/api";
 import {
   ISSUE_PRIORITIES,
   ISSUE_STATUSES,
@@ -31,33 +30,24 @@ const IssueList = () => {
   const [filters, setFilters] = useState<Filters>({ status: "", priority: "", q: "" });
   const [debouncedQ, setDebouncedQ] = useState("");
   const [offset, setOffset] = useState(0);
-  const [items, setItems] = useState<Issue[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const handle = setTimeout(() => setDebouncedQ(filters.q.trim()), 300);
     return () => clearTimeout(handle);
   }, [filters.q]);
 
+  const queryFilters = useMemo(() => ({
+    ...(filters.status ? { status: filters.status } : {}),
+    ...(filters.priority ? { priority: filters.priority } : {}),
+    ...(debouncedQ ? { q: debouncedQ } : {}),
+    offset,
+    limit: PAGE_SIZE,
+  }), [filters.status, filters.priority, debouncedQ, offset]);
+
+  const { data: items = [], isLoading: loading, error } = useIssues(queryFilters);
+
+  // Reset offset when filters change
   const resetKey = useMemo(() => `${filters.status}|${filters.priority}|${debouncedQ}`, [filters.status, filters.priority, debouncedQ]);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true); setError(null);
-    const params: Record<string, string | number> = { offset, limit: PAGE_SIZE };
-    if (filters.status) params.status = filters.status;
-    if (filters.priority) params.priority = filters.priority;
-    if (debouncedQ) params.q = debouncedQ;
-
-    issuesApi.listIssues(params as Parameters<typeof issuesApi.listIssues>[0])
-      .then((rows) => { if (!cancelled) setItems(rows); })
-      .catch((err) => { if (!cancelled) setError(extractErrorMessage(err, "Failed to load issues.")); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [filters.status, filters.priority, debouncedQ, offset, reloadKey]);
-
   useEffect(() => { setOffset(0); }, [resetKey]);
 
   const stats = useMemo(() => [
@@ -102,7 +92,7 @@ const IssueList = () => {
             <option value="">All priorities</option>
             {ISSUE_PRIORITIES.map((p) => <option key={p} value={p}>{priorityLabel(p)}</option>)}
           </select>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => { setFilters({ status: "", priority: "", q: "" }); setReloadKey((k) => k + 1); }}>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setFilters({ status: "", priority: "", q: "" })}>
             Clear
           </button>
         </div>
@@ -110,8 +100,7 @@ const IssueList = () => {
 
       {error && (
         <div className="alert alert--error" role="alert" style={{ marginBottom: 12 }}>
-          <span style={{ flex: 1 }}>{error}</span>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setReloadKey((k) => k + 1)}>Retry</button>
+          <span style={{ flex: 1 }}>Failed to load issues.</span>
         </div>
       )}
 

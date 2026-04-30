@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, memo } from "react";
 import type { Issue } from "../../types/api";
 import type { ProjectMember } from "../../types/project";
 
@@ -148,4 +148,4 @@ const ProjectList = ({ issues, members, onCreateIssue, onEditIssue, onViewIssue,
   );
 };
 
-export default ProjectList;
+export default memo(ProjectList);

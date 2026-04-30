@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { listProjects } from "../api/projects";
-import type { Project } from "../types/project";
+import { useProjects } from "../hooks/useProjectQueries";
 
 const PAGE_SIZE = 10;
 
@@ -10,27 +9,9 @@ const formatDate = (iso: string) =>
 
 const Projects = () => {
   const navigate = useNavigate();
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: projects = [], isLoading: loading, error } = useProjects();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      setLoading(true);
-      try {
-        const data = await listProjects();
-        if (alive) setProjects(data);
-      } catch {
-        if (alive) setError("Could not load projects.");
-      } finally {
-        if (alive) setLoading(false);
-      }
-    })();
-    return () => { alive = false; };
-  }, []);
 
   const filtered = useMemo(() => {
     if (!search.trim()) return projects;
@@ -50,7 +31,7 @@ const Projects = () => {
         <Link to="/projects/new" className="btn btn--primary">+ New Project</Link>
       </div>
 
-      {error && <div className="alert alert--error" style={{ marginBottom: 12 }}>{error}</div>}
+      {error && <div className="alert alert--error" style={{ marginBottom: 12 }}>Could not load projects.</div>}
 
       <div className="card">
         <div className="toolbar">
@@ -68,7 +49,7 @@ const Projects = () => {
               {projects.length === 0 ? (
                 <>No projects yet. <Link to="/projects/new" className="auth__link">Create your first project</Link></>
               ) : (
-                <>No projects match "{search}"</>
+                <>No projects match &quot;{search}&quot;</>
               )}
             </p>
           </div>
