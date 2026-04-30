@@ -15,6 +15,7 @@ import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
+
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -63,7 +64,7 @@ class TestAlembicMigrations:
             assert callable(module.downgrade)
 
     def test_head_revision_matches_latest_file(self) -> None:
-        """The current head is the project invitations migration."""
+        """The current head is the performance indexes migration."""
         scripts = _get_script_directory()
         heads = list(scripts.get_heads())
-        assert "f6g7h8i9j0k1" in heads
+        assert "e5f6g7h8i9j0" in heads

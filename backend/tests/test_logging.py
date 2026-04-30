@@ -8,6 +8,8 @@ import json
 import logging
 from unittest.mock import patch
 
+import pytest
+
 from app.core.logging import _JsonFormatter, _RequestIdFilter, configure_logging
 
 
