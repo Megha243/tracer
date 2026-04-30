@@ -7,20 +7,20 @@ Usage:
 Requires DATABASE_URL in .env (or environment).
 """
 
-# ruff: noqa: E501
-
 from __future__ import annotations
 
 import asyncio
 import random
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import AsyncSessionLocal
+from app.core.database import AsyncSessionLocal, engine
 from app.core.security import hash_password
+from app.models.base import Base
 from app.models.comment import Comment
 from app.models.issue import Issue
 from app.models.project import Project, ProjectMember
@@ -292,7 +292,7 @@ async def seed(force: bool = False) -> None:
             # Spread creation dates over last 30 days
             days_ago = random.randint(0, 30)
             hours_ago = random.randint(0, 23)
-            created = datetime.now(UTC) - timedelta(
+            created = datetime.now(timezone.utc) - timedelta(
                 days=days_ago, hours=hours_ago,
             )
 
