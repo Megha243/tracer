@@ -102,10 +102,12 @@ def test_create_issue_in_project(client: TestClient, auth_tokens: dict) -> None:
 
 def _register_and_verify(client: TestClient, email: str, username: str) -> dict:
     """Register and verify a second user, return their token dict."""
-    from app.core.database import get_db
-    from app.repositories.user import UserRepository
-    from uuid import UUID
+    from uuid import UUID  # noqa: F811
+
     import anyio
+
+    from app.core.database import get_db  # noqa: E402
+    from app.repositories.user import UserRepository  # noqa: E402
 
     payload = {"email": email, "username": username, "password": "password123"}
     r = client.post("/api/v1/auth/register", json=payload)
@@ -185,7 +187,8 @@ def test_remove_member_from_project(client: TestClient, auth_tokens: dict) -> No
     assert r.status_code == 204
 
     # Get bob's user id
-    r = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {bob_tokens['access_token']}"})
+    bob_headers = {"Authorization": f"Bearer {bob_tokens['access_token']}"}
+    r = client.get("/api/v1/auth/me", headers=bob_headers)
     bob_id = r.json()["id"]
 
     # Remove member
