@@ -1,18 +1,23 @@
 """Application logging configuration.
 
-Plain-text stdlib logging with a request_id field that propagates through
-the async call stack via contextvars. A Starlette middleware assigns a
-fresh id per request and echoes it back in the X-Request-ID response
-header, making log lines trivially correlatable with client-side traces.
+Supports two output formats controlled by the LOG_FORMAT env var:
+- "text" (default): Human-readable plain-text for local development.
+- "json": Structured JSON lines for production (CloudWatch, Datadog, ELK).
+
+Both formats include a request_id field that propagates through the async
+call stack via contextvars.  A Starlette middleware assigns a fresh id per
+request and echoes it back in the X-Request-ID response header.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import sys
 import uuid
 from collections.abc import Callable
 from contextvars import ContextVar
+from datetime import UTC, datetime
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
@@ -33,11 +38,34 @@ class _RequestIdFilter(logging.Filter):
     """Inject the current request id into every LogRecord as 'request_id'."""
 
     def filter(self, record: logging.LogRecord) -> bool:
-        record.request_id = get_request_id()
+        record.request_id = get_request_id()  # type: ignore[attr-defined]
         return True
 
 
-_FORMAT = "%(asctime)s %(levelname)-7s [%(name)s] [rid=%(request_id)s] %(message)s"
+# ── Formatters ────────────────────────────────────────────────────────────────
+
+_TEXT_FORMAT = "%(asctime)s %(levelname)-7s [%(name)s] [rid=%(request_id)s] %(message)s"
+
+
+class _JsonFormatter(logging.Formatter):
+    """Emit each log record as a single JSON line."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        log_entry = {
+            "timestamp": datetime.fromtimestamp(
+                record.created, tz=UTC
+            ).isoformat(),
+            "level": record.levelname,
+            "logger": record.name,
+            "request_id": getattr(record, "request_id", "-"),
+            "message": record.getMessage(),
+        }
+        if record.exc_info and record.exc_info[0] is not None:
+            log_entry["exception"] = self.formatException(record.exc_info)
+        return json.dumps(log_entry, default=str)
+
+
+# ── Configuration ─────────────────────────────────────────────────────────────
 
 
 def configure_logging() -> None:
@@ -49,8 +77,12 @@ def configure_logging() -> None:
         root.removeHandler(h)
 
     handler = logging.StreamHandler(stream=sys.stdout)
-    handler.setFormatter(logging.Formatter(_FORMAT))
     handler.addFilter(_RequestIdFilter())
+
+    if settings.LOG_FORMAT.lower() == "json":
+        handler.setFormatter(_JsonFormatter())
+    else:
+        handler.setFormatter(logging.Formatter(_TEXT_FORMAT))
 
     root.addHandler(handler)
     root.setLevel(settings.LOG_LEVEL.upper())
