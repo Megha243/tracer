@@ -54,6 +54,8 @@ class Settings(BaseSettings):
 
     # Logging — stdlib logging level name (DEBUG, INFO, WARNING, ERROR)
     LOG_LEVEL: str = "INFO"
+    # Log format: "text" for human-readable, "json" for structured (prod/cloud)
+    LOG_FORMAT: str = "text"
 
     # ------- Email (SMTP) -------
     SMTP_HOST: str | None = None
