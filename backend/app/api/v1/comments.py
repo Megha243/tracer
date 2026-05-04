@@ -23,6 +23,7 @@ async def list_comments(
     offset: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     svc: CommentService = Depends(_svc),
+    _current_user: User = Depends(get_current_user),
 ):
     return await svc.list_for_issue(issue_id=issue_id, offset=offset, limit=limit)
 

@@ -15,7 +15,7 @@ import app.models.base  # exposes the custom GUID column type
 
 # revision identifiers, used by Alembic.
 revision: str = "5b5955be73cc"
-down_revision: Union[str, Sequence[str], None] = "723d33352094"
+down_revision: Union[str, Sequence[str], None] = "a1b2c3d4e5f6"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

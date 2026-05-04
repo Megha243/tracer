@@ -9,7 +9,7 @@ from app.models.issue import ALLOWED_STATUS_TRANSITIONS, Issue, IssueStatus
 from app.models.user import User, UserRole
 from app.repositories.issue import IssueRepository
 from app.repositories.project import ProjectRepository
-from app.schemas.issue import IssueCreate, IssueUpdate, PaginatedIssueList
+from app.schemas.issue import UNSET, IssueCreate, IssueUpdate, PaginatedIssueList
 
 
 class IssueService:
@@ -102,13 +102,13 @@ class IssueService:
             )
         if data.title is not None:
             issue.title = data.title
-        if data.description is not None:
+        if data.description is not UNSET:
             issue.description = data.description
         if data.status is not None:
             issue.status = data.status.value
         if data.priority is not None:
             issue.priority = data.priority.value
-        if data.assignee_id is not None:
+        if data.assignee_id is not UNSET:
             issue.assignee_id = data.assignee_id
 
         return await self.repo.update(issue=issue)

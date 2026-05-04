@@ -11,7 +11,7 @@ from app.models.project import Project
 from app.models.user import User, UserRole
 from app.repositories.project import ProjectRepository
 from app.repositories.user import UserRepository
-from app.schemas.project import ProjectCreate, ProjectUpdate
+from app.schemas.project import ProjectCreate, ProjectRead, ProjectUpdate
 
 
 class ProjectService:
@@ -20,7 +20,7 @@ class ProjectService:
         self.repo = ProjectRepository(db)
         self.users = UserRepository(db)
 
-    async def create(self, *, data: ProjectCreate, current_user: User) -> dict:
+    async def create(self, *, data: ProjectCreate, current_user: User) -> ProjectRead:
         project = Project(
             title=data.title,
             description=data.description,
@@ -41,7 +41,7 @@ class ProjectService:
         project = await self.repo.get_by_id(project.id)
         return await self._to_read(project, pinned_ids=set())
 
-    async def get(self, *, project_id: int, current_user: User) -> dict:
+    async def get(self, *, project_id: int, current_user: User) -> ProjectRead:
         project = await self._get_and_authorize(project_id, current_user)
         is_pinned = await self.repo.is_pinned(
             user_id=current_user.id, project_id=project_id
@@ -50,19 +50,19 @@ class ProjectService:
 
     async def list(
         self, *, current_user: User, offset: int = 0, limit: int = 20
-    ) -> list[dict]:
+    ) -> list[ProjectRead]:
         projects = await self.repo.list_for_user(
             user_id=current_user.id, offset=offset, limit=limit
         )
         pinned_ids = await self.repo.get_pinned_ids(user_id=current_user.id)
         results = [await self._to_read(p, pinned_ids) for p in projects]
         # Sort: pinned first, then by id desc (original order)
-        results.sort(key=lambda r: (not r["is_pinned"], -r["id"]))
+        results.sort(key=lambda r: (not r.is_pinned, -r.id))
         return results
 
     async def update(
         self, *, project_id: int, data: ProjectUpdate, current_user: User
-    ) -> dict:
+    ) -> ProjectRead:
         project = await self._get_and_authorize(project_id, current_user)
         if (
             UserRole(current_user.role) != UserRole.OWNER
@@ -213,7 +213,7 @@ class ProjectService:
             )
         return project
 
-    async def _to_read(self, project: Project, pinned_ids: set[int] | None = None) -> dict:
+    async def _to_read(self, project: Project, pinned_ids: set[int] | None = None) -> ProjectRead:
         # Ensure all scalar + relationship attributes are loaded (avoids
         # sync lazy-load MissingGreenlet errors after commit/expire).
         await self.db.refresh(project, attribute_names=[
@@ -245,14 +245,14 @@ class ProjectService:
                 "added_at": project.created_at,
                 "is_owner": True,
             })
-        return {
-            "id": project.id,
-            "title": project.title,
-            "description": project.description,
-            "created_by": project.created_by,
-            "created_at": project.created_at,
-            "updated_at": project.updated_at,
-            "members": members,
-            "issue_count": issue_count,
-            "is_pinned": project.id in (pinned_ids or set()),
-        }
+        return ProjectRead(
+            id=project.id,
+            title=project.title,
+            description=project.description,
+            created_by=project.created_by,
+            created_at=project.created_at,
+            updated_at=project.updated_at,
+            members=members,
+            issue_count=issue_count,
+            is_pinned=project.id in (pinned_ids or set()),
+        )
