@@ -8,9 +8,7 @@ type Props = {
   issues: Issue[];
   members: ProjectMember[];
   onCreateIssue: () => void;
-  onEditIssue: (issue: Issue) => void;
   onViewIssue: (issue: Issue) => void;
-  onDeleteIssue: (id: number) => void;
   onStatusChange: (issueId: number, newStatus: Issue["status"]) => Promise<void>;
 };
 
@@ -22,12 +20,22 @@ const COLUMNS: Column[] = [
   { key: "closed", label: "Closed" },
 ];
 
+const COLUMN_KEYS = COLUMNS.map((c) => c.key);
+
+/** Get the adjacent column key for keyboard navigation (ArrowLeft/ArrowRight). */
+function getAdjacentColumn(current: Issue["status"], direction: "left" | "right"): Issue["status"] | null {
+  const idx = COLUMN_KEYS.indexOf(current);
+  if (idx === -1) return null;
+  const next = direction === "left" ? idx - 1 : idx + 1;
+  return next >= 0 && next < COLUMN_KEYS.length ? COLUMN_KEYS[next] : null;
+}
+
 const PRIORITIES: Issue["priority"][] = ["low", "medium", "high", "critical"];
 const PRIORITY_ORDER: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 const CARD_HEIGHT = 76;
 
 // Virtualized card row
-const CardRow = memo(({ index, style, data }: { index: number; style: React.CSSProperties; data: { items: Issue[]; onView: (i: Issue) => void; onDragStart: (id: number) => void; onDragEnd: () => void } }) => {
+const CardRow = memo(({ index, style, data }: { index: number; style: React.CSSProperties; data: { items: Issue[]; onView: (i: Issue) => void; onDragStart: (id: number) => void; onDragEnd: () => void; onStatusChange: (id: number, status: Issue["status"]) => void } }) => {
   const issue = data.items[index];
   return (
     <div style={{ ...style, padding: "0 0 6px" }}>
@@ -37,9 +45,16 @@ const CardRow = memo(({ index, style, data }: { index: number; style: React.CSSP
         onDragStart={() => data.onDragStart(issue.id)}
         onDragEnd={data.onDragEnd}
         onClick={() => data.onView(issue)}
-        onKeyDown={(e) => { if (e.key === "Enter") data.onView(issue); }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); data.onView(issue); }
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            const next = getAdjacentColumn(issue.status, e.key === "ArrowLeft" ? "left" : "right");
+            if (next) { e.preventDefault(); data.onStatusChange(issue.id, next); }
+          }
+        }}
         role="button"
         tabIndex={0}
+        aria-label={`${issue.title} — ${issue.status}. Use left/right arrows to move between columns.`}
       >
         <div className="board__card-title">{issue.title}</div>
         <div className="board__card-meta">
@@ -142,7 +157,7 @@ const ProjectBoard = ({ issues, members, onCreateIssue, onViewIssue, onStatusCha
                 width="100%"
                 itemCount={col.items.length}
                 itemSize={CARD_HEIGHT}
-                itemData={{ items: col.items, onView: onViewIssue, onDragStart, onDragEnd }}
+                itemData={{ items: col.items, onView: onViewIssue, onDragStart, onDragEnd, onStatusChange: (id: number, status: Issue["status"]) => void onStatusChange(id, status) }}
               >
                 {CardRow}
               </List>
@@ -155,9 +170,16 @@ const ProjectBoard = ({ issues, members, onCreateIssue, onViewIssue, onStatusCha
                   onDragStart={() => onDragStart(issue.id)}
                   onDragEnd={onDragEnd}
                   onClick={() => onViewIssue(issue)}
-                  onKeyDown={(e) => { if (e.key === "Enter") onViewIssue(issue); }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onViewIssue(issue); }
+                    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                      const next = getAdjacentColumn(issue.status, e.key === "ArrowLeft" ? "left" : "right");
+                      if (next) { e.preventDefault(); void onStatusChange(issue.id, next); }
+                    }
+                  }}
                   role="button"
                   tabIndex={0}
+                  aria-label={`${issue.title} — ${issue.status}. Use left/right arrows to move between columns.`}
                 >
                   <div className="board__card-title">{issue.title}</div>
                   <div className="board__card-meta">

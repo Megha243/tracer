@@ -21,12 +21,38 @@ const STATUS_TABS: { key: StatusTab; label: string }[] = [
 
 const CARD_HEIGHT = 76;
 
+const COLUMN_KEYS: Issue["status"][] = ["open", "in_progress", "closed"];
+
+/** Get the adjacent column key for keyboard navigation. */
+function getAdjacentColumn(current: Issue["status"], direction: "left" | "right"): Issue["status"] | null {
+  const idx = COLUMN_KEYS.indexOf(current);
+  if (idx === -1) return null;
+  const next = direction === "left" ? idx - 1 : idx + 1;
+  return next >= 0 && next < COLUMN_KEYS.length ? COLUMN_KEYS[next] : null;
+}
+
 // Virtualized column card renderer
-const CardRow = memo(({ index, style, data }: { index: number; style: React.CSSProperties; data: { items: Issue[]; onView: (i: Issue) => void; onDragStart: (id: number) => void; onDragEnd: () => void } }) => {
+const CardRow = memo(({ index, style, data }: { index: number; style: React.CSSProperties; data: { items: Issue[]; onView: (i: Issue) => void; onDragStart: (id: number) => void; onDragEnd: () => void; onStatusChange: (id: number, status: Issue["status"]) => void } }) => {
   const issue = data.items[index];
   return (
     <div style={{ ...style, padding: "0 0 6px" }}>
-      <div className="board__card" draggable onDragStart={() => data.onDragStart(issue.id)} onDragEnd={data.onDragEnd} onClick={() => data.onView(issue)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") data.onView(issue); }}>
+      <div
+        className="board__card"
+        draggable
+        onDragStart={() => data.onDragStart(issue.id)}
+        onDragEnd={data.onDragEnd}
+        onClick={() => data.onView(issue)}
+        role="button"
+        tabIndex={0}
+        aria-label={`${issue.title} — ${issue.status}. Use left/right arrows to move between columns.`}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); data.onView(issue); }
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            const next = getAdjacentColumn(issue.status, e.key === "ArrowLeft" ? "left" : "right");
+            if (next) { e.preventDefault(); data.onStatusChange(issue.id, next); }
+          }
+        }}
+      >
         <div className="board__card-title">{issue.title}</div>
         <div className="board__card-meta">
           <span className={`badge badge--${issue.priority}`}>{priorityLabel(issue.priority)}</span>
@@ -239,13 +265,30 @@ const Dashboard = () => {
                           width="100%"
                           itemCount={col.items.length}
                           itemSize={CARD_HEIGHT}
-                          itemData={{ items: col.items, onView: setViewingIssue, onDragStart, onDragEnd }}
+                          itemData={{ items: col.items, onView: setViewingIssue, onDragStart, onDragEnd, onStatusChange: handleStatusChange }}
                         >
                           {CardRow}
                         </List>
                       ) : (
                         col.items.map((issue) => (
-                          <div key={issue.id} className="board__card" draggable onDragStart={() => onDragStart(issue.id)} onDragEnd={onDragEnd} onClick={() => setViewingIssue(issue)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") setViewingIssue(issue); }}>
+                          <div
+                            key={issue.id}
+                            className="board__card"
+                            draggable
+                            onDragStart={() => onDragStart(issue.id)}
+                            onDragEnd={onDragEnd}
+                            onClick={() => setViewingIssue(issue)}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`${issue.title} — ${issue.status}. Use left/right arrows to move between columns.`}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setViewingIssue(issue); }
+                              if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                                const next = getAdjacentColumn(issue.status, e.key === "ArrowLeft" ? "left" : "right");
+                                if (next) { e.preventDefault(); handleStatusChange(issue.id, next); }
+                              }
+                            }}
+                          >
                             <div className="board__card-title">{issue.title}</div>
                             <div className="board__card-meta">
                               <span className={`badge badge--${issue.priority}`}>{priorityLabel(issue.priority)}</span>

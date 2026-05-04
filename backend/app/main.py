@@ -14,6 +14,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from starlette.middleware.gzip import GZipMiddleware
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.api.v1 import api_router
 from app.core.config import settings
@@ -64,6 +65,11 @@ if settings.BACKEND_CORS_ORIGINS:
             "X-CSRF-Token",
         ],
     )
+
+# ProxyHeadersMiddleware — trusts X-Forwarded-For / X-Forwarded-Proto from
+# the reverse proxy so request.client.host reflects the real client IP.
+# Must be outermost (added last) so rate limiting and logging see the real IP.
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=["*"])
 
 # ---------------------------------------------------------------------------
 # Global exception handlers

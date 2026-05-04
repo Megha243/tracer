@@ -18,7 +18,7 @@ router = APIRouter(prefix="/issues", tags=["issues"])
 async def list_issues(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    status: str | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
     priority: str | None = Query(default=None),
     assignee: UUID | None = Query(default=None),
     project_id: int | None = Query(default=None),
@@ -33,7 +33,7 @@ async def list_issues(
 ) -> PaginatedIssueList:
     _ = current_user
     return await IssueService(db).list(
-        status=status,
+        status=status_filter,
         priority=priority,
         assignee_id=assignee,
         project_id=project_id,

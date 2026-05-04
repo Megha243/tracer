@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { useIssues } from "../hooks/useDataQueries";
+import { useIssues, useUsers } from "../hooks/useDataQueries";
 import { StatsSkeleton, IssueCardSkeleton } from "../components/Skeleton";
 import type { IssuePriority, IssueStatus } from "../types/api";
 import {
@@ -13,7 +13,7 @@ import {
 
 const PAGE_SIZE = 20;
 
-type Filters = { status: IssueStatus | ""; priority: IssuePriority | ""; q: string };
+type Filters = { status: IssueStatus | ""; priority: IssuePriority | ""; assignee: string; q: string };
 
 const formatDate = (iso: string): string => {
   const d = new Date(iso);
@@ -28,9 +28,10 @@ const describeIssue = (description: string | null): string => {
 };
 
 const IssueList = () => {
-  const [filters, setFilters] = useState<Filters>({ status: "", priority: "", q: "" });
+  const [filters, setFilters] = useState<Filters>({ status: "", priority: "", assignee: "", q: "" });
   const [debouncedQ, setDebouncedQ] = useState("");
   const [offset, setOffset] = useState(0);
+  const { data: users = [] } = useUsers();
 
   useEffect(() => {
     const handle = setTimeout(() => setDebouncedQ(filters.q.trim()), 300);
@@ -40,24 +41,25 @@ const IssueList = () => {
   const queryFilters = useMemo(() => ({
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.priority ? { priority: filters.priority } : {}),
+    ...(filters.assignee ? { assignee: filters.assignee } : {}),
     ...(debouncedQ ? { q: debouncedQ } : {}),
     offset,
     limit: PAGE_SIZE,
-  }), [filters.status, filters.priority, debouncedQ, offset]);
+  }), [filters.status, filters.priority, filters.assignee, debouncedQ, offset]);
 
   const { data: paginatedData, isLoading: loading, error } = useIssues(queryFilters);
   const items = paginatedData?.items ?? [];
   const total = paginatedData?.total ?? 0;
 
   // Reset offset when filters change
-  const resetKey = useMemo(() => `${filters.status}|${filters.priority}|${debouncedQ}`, [filters.status, filters.priority, debouncedQ]);
+  const resetKey = useMemo(() => `${filters.status}|${filters.priority}|${filters.assignee}|${debouncedQ}`, [filters.status, filters.priority, filters.assignee, debouncedQ]);
   useEffect(() => { setOffset(0); }, [resetKey]);
 
   const stats = useMemo(() => [
     { label: "Total", value: total },
-    { label: "Open", value: items.filter((i) => i.status === "open").length },
-    { label: "High Priority", value: items.filter((i) => i.priority === "high" || i.priority === "critical").length },
-    { label: "Comments", value: items.reduce((c, i) => c + i.comments.length, 0) },
+    { label: "Open (page)", value: items.filter((i) => i.status === "open").length },
+    { label: "High/Critical (page)", value: items.filter((i) => i.priority === "high" || i.priority === "critical").length },
+    { label: "Comments (page)", value: items.reduce((c, i) => c + i.comments.length, 0) },
   ], [items, total]);
 
   return (
@@ -95,7 +97,11 @@ const IssueList = () => {
             <option value="">All priorities</option>
             {ISSUE_PRIORITIES.map((p) => <option key={p} value={p}>{priorityLabel(p)}</option>)}
           </select>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setFilters({ status: "", priority: "", q: "" })}>
+          <select className="select" value={filters.assignee} onChange={(e) => setFilters((f) => ({ ...f, assignee: e.target.value }))} style={{ maxWidth: 160 }}>
+            <option value="">All assignees</option>
+            {users.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
+          </select>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setFilters({ status: "", priority: "", assignee: "", q: "" })}>
             Clear
           </button>
         </div>

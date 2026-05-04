@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Project } from "../../types/project";
 import ConfirmDialog from "../ConfirmDialog";
+import { extractErrorMessage } from "../../utils/errors";
 import { useToast } from "../toast";
 
 type Props = {
@@ -24,8 +25,8 @@ const ProjectSettings = ({ project, onUpdateProject, onDeleteProject }: Props) =
     try {
       await onUpdateProject({ title: title.trim(), description: description.trim() || null });
       addToast("success", "Project settings saved.");
-    } catch {
-      setError("Failed to update project.");
+    } catch (err) {
+      setError(extractErrorMessage(err, "Failed to update project."));
     } finally {
       setSaving(false);
     }

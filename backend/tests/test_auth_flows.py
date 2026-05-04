@@ -183,7 +183,7 @@ def test_reset_password_happy_path(
     # Reset password
     r = client.post(
         "/api/v1/auth/reset-password",
-        json={"token": known_token, "new_password": "brand_new_password_123"},
+        json={"token": known_token, "new_password": "BrandNew_pass123!"},
     )
     assert r.status_code == 204
 
@@ -202,7 +202,7 @@ def test_reset_password_happy_path(
         "/api/v1/auth/login",
         data={
             "username": user_payload["email"],
-            "password": "brand_new_password_123",
+            "password": "BrandNew_pass123!",
         },
     )
     assert r.status_code == 200
@@ -213,7 +213,7 @@ def test_reset_password_invalid_token_400(client: TestClient) -> None:
         "/api/v1/auth/reset-password",
         json={
             "token": "a" * 30 + "_bogus_reset_token",
-            "new_password": "doesntmatter123",
+            "new_password": "DoesNot_matter1!",
         },
     )
     assert r.status_code == 400
@@ -222,7 +222,7 @@ def test_reset_password_invalid_token_400(client: TestClient) -> None:
 def test_reset_password_token_too_short_422(client: TestClient) -> None:
     r = client.post(
         "/api/v1/auth/reset-password",
-        json={"token": "short", "new_password": "doesntmatter123"},
+        json={"token": "short", "new_password": "DoesNot_matter1!"},
     )
     assert r.status_code == 422
 
@@ -268,7 +268,7 @@ def test_reset_password_revokes_existing_sessions(
     # Reset password
     r = client.post(
         "/api/v1/auth/reset-password",
-        json={"token": known_token, "new_password": "completely_new_pass"},
+        json={"token": known_token, "new_password": "CompletelyNew_1!"},
     )
     assert r.status_code == 204
 

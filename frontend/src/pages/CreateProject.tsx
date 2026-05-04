@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { createProject } from "../api/projects";
+import { extractErrorMessage } from "../utils/errors";
 import { useToast } from "../components/toast";
 
 const CreateProject = () => {
@@ -25,8 +26,8 @@ const CreateProject = () => {
       });
       addToast("success", "Project created.");
       navigate(`/projects/${project.id}`);
-    } catch {
-      setError("Failed to create project.");
+    } catch (err) {
+      setError(extractErrorMessage(err, "Failed to create project."));
     } finally {
       setSubmitting(false);
     }
@@ -42,7 +43,7 @@ const CreateProject = () => {
       </div>
 
       <div className="card card--padded" style={{ maxWidth: 560 }}>
-        {error && <div className="alert alert--error" style={{ marginBottom: 12 }}>{error}</div>}
+        {error && <div className="alert alert--error" role="alert" style={{ marginBottom: 12 }}>{error}</div>}
 
         <form style={{ display: "flex", flexDirection: "column", gap: 14 }} onSubmit={onSubmit}>
           <div className="field">

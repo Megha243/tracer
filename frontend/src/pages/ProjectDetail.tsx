@@ -266,9 +266,7 @@ const ProjectDetail = () => {
                   issues={issues}
                   members={project.members}
                   onCreateIssue={openCreateDrawer}
-                  onEditIssue={openEditDrawer}
                   onViewIssue={openDetailView}
-                  onDeleteIssue={handleDeleteIssue}
                   onStatusChange={handleStatusChange}
                 />
               )}

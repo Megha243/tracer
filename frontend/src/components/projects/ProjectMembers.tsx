@@ -33,6 +33,7 @@ const ProjectMembers = ({ projectId, members, isOwner, onRemoveMember }: Props) 
   const [invHasMore, setInvHasMore] = useState(false);
   const [revoking, setRevoking] = useState<number | null>(null);
   const [confirmRevokeId, setConfirmRevokeId] = useState<number | null>(null);
+  const [confirmRemoveUserId, setConfirmRemoveUserId] = useState<string | null>(null);
 
   const fetchInvitations = useCallback(async (page: number) => {
     try {
@@ -121,7 +122,7 @@ const ProjectMembers = ({ projectId, members, isOwner, onRemoveMember }: Props) 
             </div>
             <span />
             {isOwner && !m.is_owner && (
-              <button type="button" className="btn btn--danger btn--sm" onClick={() => void onRemoveMember(m.user_id)}>Remove</button>
+              <button type="button" className="btn btn--danger btn--sm" onClick={() => setConfirmRemoveUserId(m.user_id)}>Remove</button>
             )}
           </div>
         ))}
@@ -178,6 +179,20 @@ const ProjectMembers = ({ projectId, members, isOwner, onRemoveMember }: Props) 
         variant="warning"
         onConfirm={() => confirmRevokeId != null ? void handleRevoke(confirmRevokeId) : undefined}
         onCancel={() => setConfirmRevokeId(null)}
+      />
+
+      <ConfirmDialog
+        open={confirmRemoveUserId != null}
+        title="Remove Member"
+        message="Are you sure you want to remove this member from the project? They will lose access to all project issues."
+        confirmLabel="Remove"
+        variant="danger"
+        onConfirm={() => {
+          if (confirmRemoveUserId != null) {
+            void onRemoveMember(confirmRemoveUserId).then(() => setConfirmRemoveUserId(null));
+          }
+        }}
+        onCancel={() => setConfirmRemoveUserId(null)}
       />
     </div>
   );
