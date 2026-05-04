@@ -31,10 +31,6 @@ export async function login(payload: LoginRequest): Promise<string> {
   return data.access_token;
 }
 
-export function logout(): void {
-  // Deprecated: use logoutAndInvalidateSession
-}
-
 export async function logoutAndInvalidateSession(): Promise<void> {
   try {
     // Backend supports logout via refresh cookie or body; we use cookie path.

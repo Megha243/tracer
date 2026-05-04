@@ -4,6 +4,7 @@ import { List } from "react-window";
 
 import { useProjects, useProjectIssues, useCreateProjectIssue, useUpdateProjectIssueOptimistic, useDeleteProjectIssue, useTogglePin } from "../hooks/useProjectQueries";
 import type { Issue, IssueCreateRequest, IssueUpdateRequest } from "../types/api";
+import { priorityLabel, statusLabel } from "../utils/issueEnums";
 import IssueDrawer from "../components/projects/IssueDrawer";
 import IssueComments from "../components/projects/IssueComments";
 import { ProjectSidebarSkeleton, BoardSkeleton } from "../components/Skeleton";
@@ -16,9 +17,6 @@ const STATUS_TABS: { key: StatusTab; label: string }[] = [
   { key: "in_progress", label: "Ongoing" },
   { key: "closed", label: "Done" },
 ];
-
-const statusLabel = (s: string) => s === "in_progress" ? "In progress" : s.charAt(0).toUpperCase() + s.slice(1);
-const priorityLabel = (p: string) => p.charAt(0).toUpperCase() + p.slice(1);
 
 const CARD_HEIGHT = 76;
 
@@ -71,8 +69,14 @@ const Dashboard = () => {
   const updateMut = useUpdateProjectIssueOptimistic(activeId);
   const deleteMut = useDeleteProjectIssue(activeId);
 
+  const [dragError, setDragError] = useState<string | null>(null);
+
   const handleStatusChange = useCallback((issueId: number, newStatus: Issue["status"]) => {
-    updateMut.mutate({ issueId, data: { status: newStatus } });
+    setDragError(null);
+    updateMut.mutate(
+      { issueId, data: { status: newStatus } },
+      { onError: (err: Error) => { setDragError(err.message || "Failed to update status. Please try again."); } },
+    );
   }, [updateMut]);
 
   const handleCreateIssue = async (data: IssueCreateRequest) => {
@@ -120,6 +124,7 @@ const Dashboard = () => {
   return (
     <div className="home">
       {error && <div className="alert alert--error" style={{ margin: "12px 16px 0" }}>Could not load projects.</div>}
+      {dragError && <div className="alert alert--error" style={{ margin: "12px 16px 0" }}>{dragError}</div>}
 
       <div className="home__layout">
         <aside className="home__sidebar">

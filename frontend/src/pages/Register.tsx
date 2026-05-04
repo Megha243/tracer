@@ -2,8 +2,8 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import * as authApi from "../api/auth";
 import { extractErrorMessage } from "../utils/errors";
+import { EMAIL_RE } from "../utils/validation";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_RE = /^[A-Za-z0-9_]+$/;
 
 type FieldKey = "username" | "email" | "password" | "confirm";

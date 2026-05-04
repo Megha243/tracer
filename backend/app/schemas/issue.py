@@ -65,3 +65,12 @@ class IssueRead(IssueBase):
         instance.creator_name = creator_name
         instance.assignee_name = assignee_name
         return instance
+
+
+class PaginatedIssueList(BaseModel):
+    """Paginated response wrapper for issue listings."""
+
+    items: list[IssueRead]
+    total: int
+    offset: int
+    limit: int

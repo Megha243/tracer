@@ -3,8 +3,7 @@ import { Link } from "react-router-dom";
 
 import * as authApi from "../api/auth";
 import { extractErrorMessage } from "../utils/errors";
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { EMAIL_RE } from "../utils/validation";
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");

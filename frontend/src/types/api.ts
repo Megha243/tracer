@@ -67,6 +67,18 @@ export interface IssueFilters {
   priority?: IssuePriority;
   assignee?: string;
   q?: string;
+  offset?: number;
+  limit?: number;
+  sort_by?: string;
+  sort_order?: string;
+  project_id?: number;
+}
+
+export interface PaginatedIssueList {
+  items: Issue[];
+  total: number;
+  offset: number;
+  limit: number;
 }
 
 export interface CommentCreateRequest {

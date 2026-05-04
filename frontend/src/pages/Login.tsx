@@ -3,8 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import * as authApi from "../api/auth";
 import { extractErrorMessage } from "../utils/errors";
 import { useAuth } from "../auth/useAuth";
+import { EMAIL_RE } from "../utils/validation";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 type FieldErrors = Partial<Record<"email" | "password", string>>;
 
 const Login = () => {

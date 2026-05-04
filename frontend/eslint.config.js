@@ -26,10 +26,5 @@ export default defineConfig([
       // Keep the rule on in the future if you refactor pages away from that pattern.
       'react-hooks/set-state-in-effect': 'off',
     },
-    rules: {
-      // This codebase uses effects to drive simple request-state flags.
-      // Keep the rule on in the future if you refactor pages away from that pattern.
-      'react-hooks/set-state-in-effect': 'off',
-    },
   },
 ])

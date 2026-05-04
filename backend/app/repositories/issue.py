@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import asc, desc, select
+from sqlalchemy import asc, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
@@ -36,6 +36,50 @@ class IssueRepository:
 
     _SORTABLE_COLUMNS = {"title", "priority", "status", "created_at", "updated_at"}
 
+    def _apply_filters(
+        self,
+        stmt,
+        *,
+        status: str | None = None,
+        priority: str | None = None,
+        assignee_id: UUID | None = None,
+        project_id: int | None = None,
+        q: str | None = None,
+    ):
+        if status:
+            stmt = stmt.where(Issue.status == status)
+        if priority:
+            stmt = stmt.where(Issue.priority == priority)
+        if assignee_id:
+            stmt = stmt.where(Issue.assignee_id == assignee_id)
+        if project_id is not None:
+            stmt = stmt.where(Issue.project_id == project_id)
+        if q:
+            like = f"%{q}%"
+            stmt = stmt.where(Issue.title.ilike(like))
+        return stmt
+
+    async def count(
+        self,
+        *,
+        status: str | None = None,
+        priority: str | None = None,
+        assignee_id: UUID | None = None,
+        project_id: int | None = None,
+        q: str | None = None,
+    ) -> int:
+        stmt = select(func.count()).select_from(Issue)
+        stmt = self._apply_filters(
+            stmt,
+            status=status,
+            priority=priority,
+            assignee_id=assignee_id,
+            project_id=project_id,
+            q=q,
+        )
+        result = await self.db.execute(stmt)
+        return result.scalar_one()
+
     async def list(
         self,
         *,
@@ -56,17 +100,14 @@ class IssueRepository:
             joinedload(Issue.assignee),
         )
 
-        if status:
-            stmt = stmt.where(Issue.status == status)
-        if priority:
-            stmt = stmt.where(Issue.priority == priority)
-        if assignee_id:
-            stmt = stmt.where(Issue.assignee_id == assignee_id)
-        if project_id is not None:
-            stmt = stmt.where(Issue.project_id == project_id)
-        if q:
-            like = f"%{q}%"
-            stmt = stmt.where(Issue.title.ilike(like))
+        stmt = self._apply_filters(
+            stmt,
+            status=status,
+            priority=priority,
+            assignee_id=assignee_id,
+            project_id=project_id,
+            q=q,
+        )
 
         col_name = sort_by if sort_by in self._SORTABLE_COLUMNS else "created_at"
         column = getattr(Issue, col_name)

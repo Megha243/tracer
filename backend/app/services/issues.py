@@ -9,7 +9,7 @@ from app.models.issue import ALLOWED_STATUS_TRANSITIONS, Issue, IssueStatus
 from app.models.user import User, UserRole
 from app.repositories.issue import IssueRepository
 from app.repositories.project import ProjectRepository
-from app.schemas.issue import IssueCreate, IssueUpdate
+from app.schemas.issue import IssueCreate, IssueUpdate, PaginatedIssueList
 
 
 class IssueService:
@@ -47,8 +47,8 @@ class IssueService:
         sort_order: str = "desc",
         offset: int,
         limit: int,
-    ) -> list[Issue]:
-        return await self.repo.list(
+    ) -> PaginatedIssueList:
+        items = await self.repo.list(
             status=status,
             priority=priority,
             assignee_id=assignee_id,
@@ -56,6 +56,19 @@ class IssueService:
             q=q,
             sort_by=sort_by,
             sort_order=sort_order,
+            offset=offset,
+            limit=limit,
+        )
+        total = await self.repo.count(
+            status=status,
+            priority=priority,
+            assignee_id=assignee_id,
+            project_id=project_id,
+            q=q,
+        )
+        return PaginatedIssueList(
+            items=items,
+            total=total,
             offset=offset,
             limit=limit,
         )
