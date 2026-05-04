@@ -55,8 +55,10 @@ class IssueRepository:
         if project_id is not None:
             stmt = stmt.where(Issue.project_id == project_id)
         if q:
-            like = f"%{q}%"
-            stmt = stmt.where(Issue.title.ilike(like))
+            # Escape ILIKE wildcard characters from user input
+            escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            like = f"%{escaped}%"
+            stmt = stmt.where(Issue.title.ilike(like, escape="\\"))
         return stmt
 
     async def count(

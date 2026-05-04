@@ -68,10 +68,9 @@ USER app
 
 EXPOSE 8000
 
-# Basic liveness probe — hits the OpenAPI docs endpoint since we don't
-# (yet) have a dedicated /healthz. Swap this out once you add one.
+# Liveness probe — hits the dedicated health endpoint.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -fsS http://localhost:8000/docs >/dev/null || exit 1
+    CMD curl -fsS http://localhost:8000/health >/dev/null || exit 1
 
 # Uvicorn with a single worker — scale out with the compose `deploy`
 # block or by running multiple containers behind a load balancer rather

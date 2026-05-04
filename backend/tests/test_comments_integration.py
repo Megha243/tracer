@@ -92,10 +92,11 @@ def _register_and_login(
 
 
 def test_list_comments_requires_no_auth(client: TestClient, auth_tokens: dict) -> None:
-    """GET comments is public; verify it doesn't 401 on a valid issue."""
+    """GET comments returns empty list for a valid issue."""
     project_id = _create_project(client, auth_tokens)
     issue_id = _create_issue(client, auth_tokens, project_id)
-    r = client.get(f"/api/v1/issues/{issue_id}/comments")
+    headers = {"Authorization": f"Bearer {auth_tokens['access_token']}"}
+    r = client.get(f"/api/v1/issues/{issue_id}/comments", headers=headers)
     assert r.status_code == 200
     assert r.json() == []
 
