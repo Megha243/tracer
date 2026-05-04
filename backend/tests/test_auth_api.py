@@ -383,7 +383,7 @@ class TestRateLimiting:
         payload = {
             "email": "ratelimit@example.com",
             "username": "ratelimit",
-            "password": "supersecret",
+            "password": "SuperSecret1!",
         }
         client.post(REGISTER_URL, json=payload)  # 201 — first registration
         for _ in range(15):

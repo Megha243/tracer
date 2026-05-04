@@ -89,6 +89,10 @@ def client(test_engine) -> Generator[TestClient, None, None]:
 
     app.dependency_overrides[get_db] = override_get_db
     with TestClient(app) as c:
+        # Set a CSRF token cookie+header so mutating requests pass CSRF checks
+        csrf_token = "test-csrf-token"
+        c.cookies.set("csrf_token", csrf_token)
+        c.headers["X-CSRF-Token"] = csrf_token
         yield c
     app.dependency_overrides.clear()
 
@@ -102,7 +106,7 @@ def user_payload() -> dict:
     return {
         "email": "alice@example.com",
         "username": "alice",
-        "password": "supersecret",
+        "password": "SuperSecret1!",
     }
 
 
@@ -156,4 +160,6 @@ def auth_tokens(client: TestClient, verified_user: dict, user_payload: dict) -> 
     tokens = r.json()
     # Forget cookies so callers relying on header-only auth work as expected
     client.cookies.clear()
+    # Re-set CSRF token after clearing cookies
+    client.cookies.set("csrf_token", "test-csrf-token")
     return tokens

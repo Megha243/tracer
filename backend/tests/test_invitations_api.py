@@ -21,7 +21,7 @@ def _auth_header(tokens: dict) -> dict[str, str]:
 
 def _register_and_verify(client: TestClient, email: str, username: str) -> dict:
     """Register, verify, and login a user. Returns token dict."""
-    payload = {"email": email, "username": username, "password": "password123"}
+    payload = {"email": email, "username": username, "password": "SuperSecret1!"}
     r = client.post("/api/v1/auth/register", json=payload)
     assert r.status_code == 201, r.text
     user_id = UUID(r.json()["id"])
@@ -39,11 +39,13 @@ def _register_and_verify(client: TestClient, email: str, username: str) -> dict:
 
     r = client.post(
         "/api/v1/auth/login",
-        data={"username": email, "password": "password123"},
+        data={"username": email, "password": "SuperSecret1!"},
     )
     assert r.status_code == 200, r.text
     tokens = r.json()
     client.cookies.clear()
+    # Re-set CSRF token after clearing cookies
+    client.cookies.set("csrf_token", "test-csrf-token")
     return tokens
 
 

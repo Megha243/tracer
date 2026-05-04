@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models.user import UserRole
 
@@ -26,6 +26,23 @@ class UserCreate(UserBase):
 
     # Plaintext over TLS; hashed in the service layer before hitting the DB
     password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def password_complexity(cls, v: str) -> str:
+        """Enforce minimum password complexity rules."""
+        errors: list[str] = []
+        if not any(c.isupper() for c in v):
+            errors.append("at least one uppercase letter")
+        if not any(c.islower() for c in v):
+            errors.append("at least one lowercase letter")
+        if not any(c.isdigit() for c in v):
+            errors.append("at least one digit")
+        if not any(c in "!@#$%^&*()_+-=[]{}|;:',.<>?/`~" for c in v):
+            errors.append("at least one special character")
+        if errors:
+            raise ValueError("Password must contain: " + ", ".join(errors))
+        return v
 
 
 class UserRead(UserBase):
