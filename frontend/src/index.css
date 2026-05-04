@@ -577,6 +577,89 @@ p { margin: 0; }
 .auth__strength[data-score="4"] .auth__strength-bar span:nth-child(-n+4) { background: var(--c-success); }
 .auth__strength-label { font-size: 11px; color: var(--c-text-muted); }
 
+/* ── 404 Not Found ────────────────────────────────────── */
+.notfound {
+  flex: 1; display: grid; place-items: center;
+  padding: 32px 16px; min-height: 100dvh;
+  background: var(--c-bg);
+}
+
+.notfound__container {
+  display: flex; flex-direction: column; align-items: center;
+  text-align: center; max-width: 440px;
+  animation: pageIn 400ms ease-out;
+}
+
+.notfound__illustration { margin-bottom: 12px; }
+
+.notfound__svg { overflow: visible; }
+
+.notfound__circle {
+  animation: notfoundPulse 3s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes notfoundPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(1.04); }
+}
+
+.notfound__number {
+  animation: notfoundFloat 4s ease-in-out infinite;
+}
+
+@keyframes notfoundFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.notfound__search {
+  animation: notfoundSearch 5s ease-in-out infinite;
+}
+
+@keyframes notfoundSearch {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  25% { transform: translate(-6px, -3px) rotate(-5deg); }
+  50% { transform: translate(4px, -5px) rotate(3deg); }
+  75% { transform: translate(6px, 2px) rotate(5deg); }
+}
+
+.notfound__dot { animation: notfoundDot 3s ease-in-out infinite; }
+.notfound__dot--1 { animation-delay: 0s; }
+.notfound__dot--2 { animation-delay: 0.5s; }
+.notfound__dot--3 { animation-delay: 1s; }
+.notfound__dot--4 { animation-delay: 1.5s; }
+
+@keyframes notfoundDot {
+  0%, 100% { opacity: 0.1; transform: translateY(0); }
+  50% { opacity: 0.35; transform: translateY(-6px); }
+}
+
+.notfound__title {
+  font-size: 24px; font-weight: 700; color: var(--c-text-strong);
+  letter-spacing: -0.5px; margin-bottom: 8px;
+}
+
+.notfound__desc {
+  font-size: 14px; color: var(--c-text-muted);
+  line-height: 1.6; max-width: 360px; margin-bottom: 28px;
+}
+
+.notfound__actions {
+  display: flex; align-items: center; gap: 8px;
+  flex-wrap: wrap; justify-content: center;
+  margin-bottom: 24px;
+}
+
+.notfound__redirect {
+  font-size: 12px; color: var(--c-text-muted);
+}
+
+.notfound__countdown {
+  font-weight: 600; color: var(--c-primary);
+  font-family: var(--font-mono);
+}
+
 /* ── Home Layout (Dashboard) ──────────────────────────── */
 .home { display: flex; flex-direction: column; height: 100%; }
 
