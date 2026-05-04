@@ -17,6 +17,7 @@ from starlette.middleware.gzip import GZipMiddleware
 
 from app.api.v1 import api_router
 from app.core.config import settings
+from app.core.csrf import CSRFMiddleware
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.core.rate_limit import limiter
 
@@ -44,16 +45,24 @@ app.add_middleware(GZipMiddleware, minimum_size=500)
 # Request-id middleware runs for every request so even 429s/errors get an id
 app.add_middleware(RequestIdMiddleware)
 
+# CSRF protection — double-submit cookie pattern for state-changing requests
+app.add_middleware(CSRFMiddleware)
+
 # CORS required when the browser frontend runs on a different origin
 if settings.BACKEND_CORS_ORIGINS:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.BACKEND_CORS_ORIGINS,
-        # Allow any Netlify deploy-preview or branch-deploy subdomain
-        allow_origin_regex=r"https://.*--tracer-frontendd\.netlify\.app",
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "Accept",
+            "Origin",
+            "X-Request-ID",
+            "X-CSRF-Token",
+        ],
     )
 
 # ---------------------------------------------------------------------------
