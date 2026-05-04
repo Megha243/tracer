@@ -6,6 +6,7 @@ import type { IssueCreateRequest, IssuePriority, IssueStatus } from "../types/ap
 import { extractErrorMessage } from "../utils/errors";
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, priorityLabel, statusLabel } from "../utils/issueEnums";
 import { useToast } from "../components/toast";
+import TagInput from "../components/TagInput";
 
 type FieldErrors = Partial<Record<"title", string>>;
 
@@ -17,6 +18,7 @@ const CreateIssue = () => {
   const [status, setStatus] = useState<IssueStatus>("open");
   const [priority, setPriority] = useState<IssuePriority>("medium");
   const [assigneeId, setAssigneeId] = useState<string>("");
+  const [tags, setTags] = useState<string[]>([]);
 
   const { data: users = [] } = useUsers();
   const createMut = useCreateIssue();
@@ -51,6 +53,7 @@ const CreateIssue = () => {
       description: description.trim() || "",
       status, priority,
       assignee_id: assigneeId || "",
+      tags: tags.length > 0 ? tags : undefined,
     };
 
     try {
@@ -122,6 +125,11 @@ const CreateIssue = () => {
                 {users.map((u) => <option key={u.id} value={u.id}>{u.username} ({u.email})</option>)}
               </select>
               <span className="field__hint">Choose a team member to own this issue.</span>
+            </div>
+
+            <div className="field">
+              <label className="field__label">Tags</label>
+              <TagInput tags={tags} onChange={setTags} disabled={createMut.isPending} />
             </div>
 
             <div style={{ display: "flex", gap: 8, marginTop: 4 }}>

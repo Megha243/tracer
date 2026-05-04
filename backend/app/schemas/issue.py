@@ -34,6 +34,7 @@ class IssueCreate(BaseModel):
     priority: IssuePriority = IssuePriority.MEDIUM
     assignee_id: UUID | None = None
     project_id: int | None = None
+    tags: list[str] = Field(default_factory=list)
 
 
 class IssueUpdate(BaseModel):
@@ -42,6 +43,7 @@ class IssueUpdate(BaseModel):
     status: IssueStatus | None = None
     priority: IssuePriority | None = None
     assignee_id: UUID | None | _Unset = UNSET
+    tags: list[str] | None = None
 
 
 class IssueRead(IssueBase):

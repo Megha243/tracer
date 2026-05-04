@@ -52,6 +52,7 @@ export interface IssueCreateRequest {
   priority?: IssuePriority;
   assignee_id: string;
   project_id?: number;
+  tags?: string[];
 }
 
 export interface IssueUpdateRequest {
@@ -60,6 +61,7 @@ export interface IssueUpdateRequest {
   status?: IssueStatus;
   priority?: IssuePriority;
   assignee_id?: string | null;
+  tags?: string[];
 }
 
 export interface IssueFilters {

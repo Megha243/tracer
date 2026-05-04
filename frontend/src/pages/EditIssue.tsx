@@ -7,6 +7,7 @@ import { extractErrorMessage, extractStatusTransitionError } from "../utils/erro
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, priorityLabel, statusLabel } from "../utils/issueEnums";
 import Spinner from "../components/Spinner";
 import { useToast } from "../components/toast";
+import TagInput from "../components/TagInput";
 
 type FieldErrors = Partial<Record<"title", string>>;
 
@@ -16,6 +17,7 @@ type FormState = {
   status: IssueStatus;
   priority: IssuePriority;
   assignee_id: string;
+  tags: string[];
 };
 
 const diffPayload = (baseline: FormState, current: FormState): IssueUpdateRequest => {
@@ -25,6 +27,8 @@ const diffPayload = (baseline: FormState, current: FormState): IssueUpdateReques
   if (baseline.status !== current.status) diff.status = current.status;
   if (baseline.priority !== current.priority) diff.priority = current.priority;
   if (baseline.assignee_id !== current.assignee_id) diff.assignee_id = current.assignee_id || null;
+  const tagsChanged = baseline.tags.length !== current.tags.length || baseline.tags.some((t, i) => t !== current.tags[i]);
+  if (tagsChanged) diff.tags = current.tags;
   return diff;
 };
 
@@ -50,7 +54,7 @@ const EditIssue = () => {
   // Populate form once issue loads (only on first load, not on refetch)
   useEffect(() => {
     if (!issueData || baseline !== null) return;
-    const state: FormState = { title: issueData.title, description: issueData.description ?? "", status: issueData.status, priority: issueData.priority, assignee_id: issueData.assignee_id ?? "" };
+    const state: FormState = { title: issueData.title, description: issueData.description ?? "", status: issueData.status, priority: issueData.priority, assignee_id: issueData.assignee_id ?? "", tags: issueData.tags.map((t) => t.name) };
     setBaseline(state); setForm(state);
   }, [issueData, baseline]);
 
@@ -191,6 +195,15 @@ const EditIssue = () => {
                 {users.map((u) => <option key={u.id} value={u.id}>{u.username} ({u.email})</option>)}
               </select>
               <span className="field__hint">Reassign to a different team member if needed.</span>
+            </div>
+
+            <div className="field">
+              <label className="field__label">Tags</label>
+              <TagInput
+                tags={form.tags}
+                onChange={(tags) => setForm((f) => f ? { ...f, tags } : f)}
+                disabled={updateMut.isPending}
+              />
             </div>
 
             <div style={{ display: "flex", gap: 8, marginTop: 4 }}>

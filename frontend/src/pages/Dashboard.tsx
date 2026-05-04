@@ -54,6 +54,11 @@ const CardRow = memo(({ index, style, data }: { index: number; style: React.CSSP
         }}
       >
         <div className="board__card-title">{issue.title}</div>
+        {issue.tags && issue.tags.length > 0 && (
+          <div className="tag-list" style={{ marginBottom: 4 }}>
+            {issue.tags.map((t) => <span key={t.id} className="tag-chip">{t.name}</span>)}
+          </div>
+        )}
         <div className="board__card-meta">
           <span className={`badge badge--${issue.priority}`}>{priorityLabel(issue.priority)}</span>
           {issue.assignee_name && <span>{issue.assignee_name}</span>}
@@ -227,6 +232,14 @@ const Dashboard = () => {
                   <div className="detail-item"><div className="detail-item__label">Assignee</div><div className="detail-item__value">{viewingIssue.assignee_name ?? "Unassigned"}</div></div>
                   <div className="detail-item"><div className="detail-item__label">ID</div><div className="detail-item__value">#{viewingIssue.id}</div></div>
                 </div>
+                {viewingIssue.tags && viewingIssue.tags.length > 0 && (
+                  <div style={{ marginBottom: 16 }}>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: "var(--c-text-muted)", marginBottom: 6 }}>Tags</div>
+                    <div className="tag-list">
+                      {viewingIssue.tags.map((t) => <span key={t.id} className="tag-chip">{t.name}</span>)}
+                    </div>
+                  </div>
+                )}
                 {viewingIssue.description && (
                   <div style={{ fontSize: 13, lineHeight: 1.6, color: "var(--c-text)", whiteSpace: "pre-wrap", marginBottom: 16, padding: "12px", background: "var(--c-bg-alt)", borderRadius: "var(--radius)", border: "1px solid var(--c-border)" }}>
                     {viewingIssue.description}
@@ -290,6 +303,11 @@ const Dashboard = () => {
                             }}
                           >
                             <div className="board__card-title">{issue.title}</div>
+                            {issue.tags && issue.tags.length > 0 && (
+                              <div className="tag-list" style={{ marginBottom: 4 }}>
+                                {issue.tags.map((t) => <span key={t.id} className="tag-chip">{t.name}</span>)}
+                              </div>
+                            )}
                             <div className="board__card-meta">
                               <span className={`badge badge--${issue.priority}`}>{priorityLabel(issue.priority)}</span>
                               {issue.assignee_name && <span>{issue.assignee_name}</span>}
@@ -317,7 +335,7 @@ const Dashboard = () => {
             if (drawerMode === "edit" && editingIssue) {
               await handleUpdateIssue(editingIssue.id, data);
             } else {
-              await handleCreateIssue({ title: data.title ?? "", description: data.description ?? "", assignee_id: data.assignee_id ?? "", status: data.status, priority: data.priority });
+              await handleCreateIssue({ title: data.title ?? "", description: data.description ?? "", assignee_id: data.assignee_id ?? "", status: data.status, priority: data.priority, tags: data.tags });
             }
           }}
           onDelete={drawerMode === "edit" && editingIssue ? () => handleDeleteIssue(editingIssue.id) : undefined}

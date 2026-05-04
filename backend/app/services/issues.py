@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import cache_get, cache_invalidate, cache_set, make_cache_key
 from app.models.issue import ALLOWED_STATUS_TRANSITIONS, Issue, IssueStatus
+from app.models.tag import Tag
 from app.models.user import User, UserRole
 from app.repositories.issue import IssueRepository
 from app.repositories.project import ProjectRepository
@@ -31,6 +32,8 @@ class IssueService:
             created_by=current_user.id,
             project_id=data.project_id,
         )
+        if data.tags:
+            issue.tags = [Tag(name=t.strip()[:50]) for t in data.tags if t.strip()]
         result = await self.repo.create(issue=issue)
         await cache_invalidate("tracer:issues:*")
         return result
@@ -135,6 +138,10 @@ class IssueService:
             issue.priority = data.priority.value
         if data.assignee_id is not UNSET:
             issue.assignee_id = data.assignee_id
+
+        if data.tags is not None:
+            issue.tags.clear()
+            issue.tags = [Tag(name=t.strip()[:50]) for t in data.tags if t.strip()]
 
         result = await self.repo.update(issue=issue)
         await cache_invalidate("tracer:issues:*")

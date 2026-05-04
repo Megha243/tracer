@@ -57,6 +57,11 @@ const CardRow = memo(({ index, style, data }: { index: number; style: React.CSSP
         aria-label={`${issue.title} — ${issue.status}. Use left/right arrows to move between columns.`}
       >
         <div className="board__card-title">{issue.title}</div>
+        {issue.tags.length > 0 && (
+          <div className="tag-list" style={{ marginBottom: 4 }}>
+            {issue.tags.map((t) => <span key={t.id} className="tag-chip">{t.name}</span>)}
+          </div>
+        )}
         <div className="board__card-meta">
           <span className={`badge badge--${issue.priority}`}>{priorityLabel(issue.priority)}</span>
           {issue.assignee_name && <span>{issue.assignee_name}</span>}
@@ -182,6 +187,11 @@ const ProjectBoard = ({ issues, members, onCreateIssue, onViewIssue, onStatusCha
                   aria-label={`${issue.title} — ${issue.status}. Use left/right arrows to move between columns.`}
                 >
                   <div className="board__card-title">{issue.title}</div>
+                  {issue.tags.length > 0 && (
+                    <div className="tag-list" style={{ marginBottom: 4 }}>
+                      {issue.tags.map((t) => <span key={t.id} className="tag-chip">{t.name}</span>)}
+                    </div>
+                  )}
                   <div className="board__card-meta">
                     <span className={`badge badge--${issue.priority}`}>{priorityLabel(issue.priority)}</span>
                     {issue.assignee_name && <span>{issue.assignee_name}</span>}

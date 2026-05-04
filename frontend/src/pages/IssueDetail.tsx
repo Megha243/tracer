@@ -102,6 +102,11 @@ const IssueDetail = () => {
               <span style={{ fontSize: 11, color: "var(--c-text-muted)", fontFamily: "var(--font-mono)" }}>#{issue.id}</span>
             </div>
             <h1 style={{ fontSize: 20, fontWeight: 700, color: "var(--c-text-strong)", margin: 0 }}>{issue.title}</h1>
+            {issue.tags.length > 0 && (
+              <div className="tag-list" style={{ marginTop: 6 }}>
+                {issue.tags.map((t) => <span key={t.id} className="tag-chip">{t.name}</span>)}
+              </div>
+            )}
           </div>
           <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
             <Link to={`/issues/${issue.id}/edit`} className="btn btn--secondary btn--sm">Edit</Link>

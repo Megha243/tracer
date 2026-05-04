@@ -318,6 +318,7 @@ const ProjectDetail = () => {
                 assignee_id: data.assignee_id ?? "",
                 status: data.status,
                 priority: data.priority,
+                tags: data.tags,
               });
             }
           }}
