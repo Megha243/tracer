@@ -6,6 +6,7 @@ import {
   revokeInvitation,
 } from "../../api/projects";
 import ConfirmDialog from "../ConfirmDialog";
+import { useToast } from "../toast";
 
 type Props = {
   projectId: number;
@@ -21,6 +22,7 @@ const ProjectMembers = ({ projectId, members, isOwner, onRemoveMember }: Props) 
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const { addToast } = useToast();
 
   const [memberPage, setMemberPage] = useState(0);
   const totalMemberPages = Math.ceil(members.length / PAGE_SIZE);
@@ -51,6 +53,7 @@ const ProjectMembers = ({ projectId, members, isOwner, onRemoveMember }: Props) 
       await inviteProjectMember(projectId, email.trim());
       setEmail("");
       setSuccess(`Invitation sent to ${email.trim()}`);
+      addToast("success", `Invitation sent to ${email.trim()}`);
       void fetchInvitations(invPage);
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? "Failed to send invitation.";
@@ -62,6 +65,7 @@ const ProjectMembers = ({ projectId, members, isOwner, onRemoveMember }: Props) 
     setRevoking(invitationId);
     try {
       await revokeInvitation(projectId, invitationId);
+      addToast("success", "Invitation revoked.");
       void fetchInvitations(invPage);
     } catch { setError("Failed to revoke invitation."); }
     finally { setRevoking(null); setConfirmRevokeId(null); }

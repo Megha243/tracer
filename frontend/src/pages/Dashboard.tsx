@@ -9,6 +9,7 @@ import IssueDrawer from "../components/projects/IssueDrawer";
 import IssueComments from "../components/projects/IssueComments";
 import { ProjectSidebarSkeleton, BoardSkeleton } from "../components/Skeleton";
 import ConfirmDialog from "../components/ConfirmDialog";
+import { useToast } from "../components/toast";
 
 type StatusTab = "all" | "open" | "in_progress" | "closed";
 const STATUS_TABS: { key: StatusTab; label: string }[] = [
@@ -40,6 +41,7 @@ const CardRow = memo(({ index, style, data }: { index: number; style: React.CSSP
 const Dashboard = () => {
   const { data: projects = [], isLoading: loading, error } = useProjects();
   const togglePin = useTogglePin();
+  const { addToast } = useToast();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [statusTab, setStatusTab] = useState<StatusTab>("all");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -75,18 +77,23 @@ const Dashboard = () => {
     setDragError(null);
     updateMut.mutate(
       { issueId, data: { status: newStatus } },
-      { onError: (err: Error) => { setDragError(err.message || "Failed to update status. Please try again."); } },
+      {
+        onSuccess: () => addToast("success", "Issue status updated."),
+        onError: (err: Error) => { setDragError(err.message || "Failed to update status. Please try again."); addToast("error", "Failed to update status."); },
+      },
     );
-  }, [updateMut]);
+  }, [updateMut, addToast]);
 
   const handleCreateIssue = async (data: IssueCreateRequest) => {
     await createMut.mutateAsync(data);
     setDrawerOpen(false);
+    addToast("success", "Issue created.");
   };
 
   const handleUpdateIssue = async (issueId: number, data: IssueUpdateRequest) => {
     await updateMut.mutateAsync({ issueId, data });
     setDrawerOpen(false); setEditingIssue(null);
+    addToast("success", "Issue updated.");
   };
 
   const handleDeleteIssue = (issueId: number) => {
@@ -95,7 +102,7 @@ const Dashboard = () => {
 
   const confirmDelete = () => {
     if (confirmDeleteId == null) return;
-    deleteMut.mutate(confirmDeleteId);
+    deleteMut.mutate(confirmDeleteId, { onSuccess: () => addToast("success", "Issue deleted.") });
     setViewingIssue(null);
     setConfirmDeleteId(null);
   };

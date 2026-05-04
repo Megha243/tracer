@@ -2,6 +2,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 
 import { authApi } from "../api";
 import { useAuth } from "../auth/useAuth";
+import { useToast } from "./toast";
 
 type SideNavItem = {
   to: string;
@@ -22,12 +23,14 @@ const NAV: SideNavItem[] = [
 const SideNav = ({ theme, onToggleTheme }: SideNavProps) => {
   const { state, setAnonymous } = useAuth();
   const navigate = useNavigate();
+  const { addToast } = useToast();
 
   const loading = state.status === "loading";
 
   const onLogout = async () => {
     await authApi.logoutAndInvalidateSession();
     setAnonymous();
+    addToast("info", "You have been logged out.");
   };
 
   return (

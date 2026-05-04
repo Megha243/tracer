@@ -7,6 +7,7 @@ import type { RenderOptions } from "@testing-library/react";
 
 import { AuthProvider } from "../auth/AuthProvider";
 import { useAuth } from "../auth/useAuth";
+import { ToastProvider } from "../components/toast";
 import type { User } from "../types/api";
 
 interface RenderWithRouterOptions
@@ -57,10 +58,12 @@ export function renderWithRouter(
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <AuthProvider>
-        <MemoryRouter initialEntries={initialEntries}>
-          <AuthSeed authStatus={authStatus} />
-          {children}
-        </MemoryRouter>
+        <ToastProvider>
+          <MemoryRouter initialEntries={initialEntries}>
+            <AuthSeed authStatus={authStatus} />
+            {children}
+          </MemoryRouter>
+        </ToastProvider>
       </AuthProvider>
     );
   }

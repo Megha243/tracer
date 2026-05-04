@@ -7,6 +7,7 @@ import { extractErrorMessage } from "../utils/errors";
 import { priorityLabel, statusLabel } from "../utils/issueEnums";
 import { IssueDetailSkeleton } from "../components/Skeleton";
 import ConfirmDialog from "../components/ConfirmDialog";
+import { useToast } from "../components/toast";
 
 const formatDateTime = (iso: string): string => {
   const d = new Date(iso);
@@ -29,6 +30,7 @@ const IssueDetail = () => {
   const [commentError, setCommentError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const { addToast } = useToast();
 
   const timelineItems = useMemo(() => {
     if (!issue) return [];
@@ -49,13 +51,18 @@ const IssueDetail = () => {
     try {
       await createCommentMut.mutateAsync({ body: trimmed });
       setCommentBody("");
+      addToast("success", "Comment posted.");
     } catch (err) { setCommentError(extractErrorMessage(err, "Could not post comment.")); }
   };
 
   const onDelete = async () => {
     if (!issue) return;
     setDeleting(true);
-    try { await deleteIssueMut.mutateAsync(issue.id); navigate("/issues", { replace: true }); }
+    try {
+      await deleteIssueMut.mutateAsync(issue.id);
+      addToast("success", "Issue deleted.");
+      navigate("/issues", { replace: true });
+    }
     catch { setDeleting(false); setConfirmOpen(false); }
   };
 

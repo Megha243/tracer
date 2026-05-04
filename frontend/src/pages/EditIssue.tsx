@@ -6,6 +6,7 @@ import type { IssuePriority, IssueStatus, IssueUpdateRequest } from "../types/ap
 import { extractErrorMessage, extractStatusTransitionError } from "../utils/errors";
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, priorityLabel, statusLabel } from "../utils/issueEnums";
 import Spinner from "../components/Spinner";
+import { useToast } from "../components/toast";
 
 type FieldErrors = Partial<Record<"title", string>>;
 
@@ -36,6 +37,7 @@ const EditIssue = () => {
   const { data: issueData, isLoading: loading, error: loadError } = useIssue(invalidId ? null : issueId);
   const { data: users = [] } = useUsers();
   const updateMut = useUpdateIssue();
+  const { addToast } = useToast();
 
   const [baseline, setBaseline] = useState<FormState | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
@@ -86,6 +88,7 @@ const EditIssue = () => {
     try {
       const payload: IssueUpdateRequest = { ...diff, ...(diff.title !== undefined ? { title: diff.title?.trim() } : {}) };
       await updateMut.mutateAsync({ id: issueId, data: payload });
+      addToast("success", "Issue updated.");
       navigate(`/issues/${issueId}`, { replace: true });
     } catch (err) {
       const transition = extractStatusTransitionError(err);
