@@ -14,6 +14,24 @@ export const api = axios.create({
   withCredentials: true,
 });
 
+// ─── CSRF: read csrf_token cookie and attach as X-CSRF-Token header ─────────
+
+function getCsrfToken(): string | undefined {
+  const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]*)/);
+  return match ? decodeURIComponent(match[1]) : undefined;
+}
+
+api.interceptors.request.use((config) => {
+  const method = (config.method ?? "get").toUpperCase();
+  if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+    const token = getCsrfToken();
+    if (token) {
+      config.headers.set("X-CSRF-Token", token);
+    }
+  }
+  return config;
+});
+
 declare module "axios" {
   export interface AxiosRequestConfig {
     skipAuthRefresh?: boolean;
