@@ -39,13 +39,13 @@ class CommentRepository:
     async def create(self, *, comment: Comment) -> Comment:
         self.db.add(comment)
         await self.db.commit()
-        await self.db.refresh(comment, attribute_names=["author"])
+        await self.db.refresh(comment)
         return comment
 
     async def update(self, *, comment: Comment, body: str) -> Comment:
         comment.body = body
         await self.db.commit()
-        await self.db.refresh(comment, attribute_names=["author"])
+        await self.db.refresh(comment)
         return comment
 
     async def delete(self, *, comment: Comment) -> None:
