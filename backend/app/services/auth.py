@@ -33,6 +33,34 @@ from app.schemas.user import UserCreate
 from app.services.emailer import Emailer
 
 
+class ProfileService:
+    """Profile update operations."""
+
+    def __init__(self, db: AsyncSession) -> None:
+        self.db = db
+        self.users = UserRepository(db)
+        self.refresh_tokens = RefreshTokenRepository(db)
+
+    async def update_profile(self, user: User, *, username: str | None = None) -> User:
+        """Update profile fields. Raises 400 on conflicts."""
+        if username is not None and username != user.username:
+            existing = await self.users.get_by_username(username)
+            if existing and existing.id != user.id:
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, "Username already taken")
+            user.username = username
+        return await self.users.update(user=user)
+
+    async def change_password(
+        self, user: User, *, current_password: str, new_password: str
+    ) -> None:
+        """Change password after verifying the current one. Revokes all sessions."""
+        if not verify_password(current_password, user.hashed_password):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is incorrect")
+        user.hashed_password = hash_password(new_password)
+        await self.users.update(user=user)
+        await self.refresh_tokens.revoke_all_for_user(user.id)
+
+
 def _hash_token(token: str) -> str:
     """SHA-256 hex digest used as the DB fingerprint of a refresh token."""
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
