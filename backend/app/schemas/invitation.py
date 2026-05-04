@@ -14,13 +14,13 @@ class InvitationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    token: str
     project_id: int
     invitee_email: str
     invitee_id: UUID | None = None
     invited_by: UUID
     inviter_name: str | None = None
     project_title: str | None = None
+    token: str
     status: str
     created_at: datetime
     resolved_at: datetime | None = None

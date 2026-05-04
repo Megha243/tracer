@@ -1,3 +1,9 @@
+export interface ProjectTag {
+  id: number;
+  project_id: number;
+  name: string;
+}
+
 export interface ProjectMember {
   user_id: string;
   username: string | null;

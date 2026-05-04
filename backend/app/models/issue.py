@@ -1,12 +1,11 @@
-from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import GUID, Base
+from app.models.base import GUID, Base, TimestampMixin
 
 if TYPE_CHECKING:
     from app.models.comment import Comment
@@ -35,7 +34,7 @@ class IssuePriority(StrEnum):
     CRITICAL = "critical"
 
 
-class Issue(Base):
+class Issue(Base, TimestampMixin):
     __tablename__ = "issues"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -55,15 +54,6 @@ class Issue(Base):
     )
     project_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=True, index=True
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now(),
-        nullable=False,
     )
 
     tags: Mapped[list["Tag"]] = relationship(

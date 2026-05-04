@@ -25,16 +25,27 @@ const ProjectList = ({ issues, members, onCreateIssue, onEditIssue, onViewIssue,
   const [statusFilter, setStatusFilter] = useState<Issue["status"] | "">("");
   const [priorityFilter, setPriorityFilter] = useState<Issue["priority"] | "">("");
   const [assigneeFilter, setAssigneeFilter] = useState("");
+  const [tagFilter, setTagFilter] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("priority");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+
+  // Collect unique tag names across all issues for the filter dropdown
+  const allTags = useMemo(() => {
+    const set = new Set<string>();
+    for (const i of issues) {
+      for (const t of i.tags) set.add(t.name);
+    }
+    return [...set].sort();
+  }, [issues]);
 
   const filtered = useMemo(() => issues.filter((i) => {
     if (search && !i.title.toLowerCase().includes(search.toLowerCase())) return false;
     if (statusFilter && i.status !== statusFilter) return false;
     if (priorityFilter && i.priority !== priorityFilter) return false;
     if (assigneeFilter && i.assignee_id !== assigneeFilter) return false;
+    if (tagFilter && !i.tags.some((t) => t.name === tagFilter)) return false;
     return true;
-  }), [issues, search, statusFilter, priorityFilter, assigneeFilter]);
+  }), [issues, search, statusFilter, priorityFilter, assigneeFilter, tagFilter]);
 
   const sorted = useMemo(() => {
     const dir = sortDir === "asc" ? 1 : -1;
@@ -70,6 +81,12 @@ const ProjectList = ({ issues, members, onCreateIssue, onEditIssue, onViewIssue,
           <option value="">All assignees</option>
           {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.username ?? m.user_id}</option>)}
         </select>
+        {allTags.length > 0 && (
+          <select className="select" value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} style={{ maxWidth: 140 }}>
+            <option value="">All tags</option>
+            {allTags.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        )}
         <div style={{ marginLeft: "auto" }}>
           <button type="button" className="btn btn--primary btn--sm" onClick={onCreateIssue}>+ Add Issue</button>
         </div>
@@ -132,6 +149,13 @@ const ProjectList = ({ issues, members, onCreateIssue, onEditIssue, onViewIssue,
                 tabIndex={0}
               >
                 {issue.title}
+                {issue.tags.length > 0 && (
+                  <span style={{ marginLeft: 6 }}>
+                    {issue.tags.map((t) => (
+                      <span key={t.id} className="tag-chip" style={{ fontSize: 10, marginRight: 3 }}>{t.name}</span>
+                    ))}
+                  </span>
+                )}
               </span>
               <span className={`badge badge--${issue.status}`} style={{ minWidth: 80, textAlign: "center" }}>{statusLabel(issue.status)}</span>
               <span className={`badge badge--${issue.priority}`} style={{ minWidth: 70, textAlign: "center" }}>{capitalize(issue.priority)}</span>

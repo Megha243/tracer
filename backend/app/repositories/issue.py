@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import asc, desc, func, select
+from sqlalchemy import asc, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
 from app.models.issue import Issue
+from app.models.tag import Tag
 
 
 class IssueRepository:
@@ -45,6 +46,7 @@ class IssueRepository:
         assignee_id: UUID | None = None,
         project_id: int | None = None,
         q: str | None = None,
+        tag: str | None = None,
     ):
         if status:
             stmt = stmt.where(Issue.status == status)
@@ -58,7 +60,19 @@ class IssueRepository:
             # Escape ILIKE wildcard characters from user input
             escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
             like = f"%{escaped}%"
-            stmt = stmt.where(Issue.title.ilike(like, escape="\\"))
+            # Search by title OR tag name
+            stmt = stmt.where(
+                or_(
+                    Issue.title.ilike(like, escape="\\"),
+                    Issue.id.in_(
+                        select(Tag.issue_id).where(Tag.name.ilike(like, escape="\\"))
+                    ),
+                )
+            )
+        if tag:
+            stmt = stmt.where(Issue.id.in_(
+                select(Tag.issue_id).where(Tag.name == tag.strip().lower())
+            ))
         return stmt
 
     async def count(
@@ -69,6 +83,7 @@ class IssueRepository:
         assignee_id: UUID | None = None,
         project_id: int | None = None,
         q: str | None = None,
+        tag: str | None = None,
     ) -> int:
         stmt = select(func.count()).select_from(Issue)
         stmt = self._apply_filters(
@@ -78,6 +93,7 @@ class IssueRepository:
             assignee_id=assignee_id,
             project_id=project_id,
             q=q,
+            tag=tag,
         )
         result = await self.db.execute(stmt)
         return result.scalar_one()
@@ -90,6 +106,7 @@ class IssueRepository:
         assignee_id: UUID | None = None,
         project_id: int | None = None,
         q: str | None = None,
+        tag: str | None = None,
         sort_by: str = "created_at",
         sort_order: str = "desc",
         offset: int = 0,
@@ -109,6 +126,7 @@ class IssueRepository:
             assignee_id=assignee_id,
             project_id=project_id,
             q=q,
+            tag=tag,
         )
 
         col_name = sort_by if sort_by in self._SORTABLE_COLUMNS else "created_at"

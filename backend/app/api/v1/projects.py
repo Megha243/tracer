@@ -157,3 +157,57 @@ async def unpin_project(
     current_user: User = Depends(get_current_user),
 ) -> None:
     await ProjectService(db).unpin(project_id=project_id, current_user=current_user)
+
+
+# ---------------------------------------------------------------------------
+# Project Tags
+# ---------------------------------------------------------------------------
+
+from app.schemas.tag import ProjectTagCreate, ProjectTagRead  # noqa: E402
+from app.services.project_tags import ProjectTagService  # noqa: E402
+
+
+@router.get(
+    "/{project_id}/tags",
+    response_model=list[ProjectTagRead],
+    summary="List project tags",
+)
+async def list_project_tags(
+    project_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[ProjectTagRead]:
+    return await ProjectTagService(db).list(project_id=project_id, current_user=current_user)
+
+
+@router.post(
+    "/{project_id}/tags",
+    response_model=ProjectTagRead,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a project tag",
+)
+async def create_project_tag(
+    project_id: int,
+    body: ProjectTagCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> ProjectTagRead:
+    return await ProjectTagService(db).create(
+        project_id=project_id, name=body.name, current_user=current_user
+    )
+
+
+@router.delete(
+    "/{project_id}/tags/{tag_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a project tag",
+)
+async def delete_project_tag(
+    project_id: int,
+    tag_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> None:
+    await ProjectTagService(db).delete(
+        project_id=project_id, tag_id=tag_id, current_user=current_user
+    )

@@ -23,7 +23,7 @@ const IssueDetail = () => {
   const invalidId = !Number.isFinite(issueId);
   const { data: issue, isLoading: loading, error: loadError } = useIssue(invalidId ? null : issueId);
   const { data: comments = [] } = useComments(invalidId ? null : issueId);
-  const createCommentMut = useCreateComment(issueId);
+  const createCommentMut = useCreateComment(invalidId ? 0 : issueId);
   const deleteIssueMut = useDeleteIssue();
 
   const [commentBody, setCommentBody] = useState("");
@@ -63,7 +63,7 @@ const IssueDetail = () => {
       addToast("success", "Issue deleted.");
       navigate("/issues", { replace: true });
     }
-    catch { setDeleting(false); setConfirmOpen(false); }
+    catch { addToast("error", "Failed to delete issue."); setDeleting(false); setConfirmOpen(false); }
   };
 
   if (invalidId) {

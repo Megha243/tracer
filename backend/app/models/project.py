@@ -13,6 +13,7 @@ from app.models.base import GUID, Base, TimestampMixin
 
 if TYPE_CHECKING:
     from app.models.issue import Issue
+    from app.models.tag import ProjectTag
     from app.models.user import User
 
 
@@ -38,6 +39,9 @@ class Project(Base, TimestampMixin):
     )
     pins: Mapped[list[PinnedProject]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
+    )
+    tags: Mapped[list[ProjectTag]] = relationship(
+        back_populates="project", cascade="all, delete-orphan", lazy="noload"
     )
 
 

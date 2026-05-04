@@ -23,6 +23,7 @@ async def list_issues(
     assignee: UUID | None = Query(default=None),
     project_id: int | None = Query(default=None),
     q: str | None = Query(default=None, description="Search by title"),
+    tag: str | None = Query(default=None, description="Filter by tag name"),
     sort_by: str = Query(
         default="created_at",
         description="Sort field: title, priority, status, created_at, updated_at",
@@ -38,6 +39,7 @@ async def list_issues(
         assignee_id=assignee,
         project_id=project_id,
         q=q,
+        tag=tag,
         sort_by=sort_by,
         sort_order=sort_order,
         offset=offset,
@@ -83,6 +85,7 @@ async def replace_issue(
         status=data.status,
         priority=data.priority,
         assignee_id=data.assignee_id,
+        tags=data.tags,
     )
     return await IssueService(db).update(issue_id=issue_id, data=update, current_user=current_user)
 

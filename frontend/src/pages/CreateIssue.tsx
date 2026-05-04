@@ -8,7 +8,7 @@ import { ISSUE_PRIORITIES, ISSUE_STATUSES, priorityLabel, statusLabel } from "..
 import { useToast } from "../components/toast";
 import TagInput from "../components/TagInput";
 
-type FieldErrors = Partial<Record<"title", string>>;
+type FieldErrors = Partial<Record<"title" | "description", string>>;
 
 const CreateIssue = () => {
   const navigate = useNavigate();
@@ -32,6 +32,7 @@ const CreateIssue = () => {
     const trimmed = title.trim();
     if (!trimmed) next.title = "Title is required.";
     else if (trimmed.length > 200) next.title = "Title must be 200 characters or fewer.";
+    if (!description.trim()) next.description = "Description is required.";
     return next;
   };
 
@@ -99,8 +100,10 @@ const CreateIssue = () => {
               <textarea
                 id="new-description" className="textarea" value={description}
                 onChange={(e) => setDescription(e.target.value)} disabled={createMut.isPending}
+                aria-invalid={Boolean(errors.description)} required
                 placeholder="Describe the bug, expected behavior, or relevant context..."
               />
+              {errors.description && <span className="field__error">{errors.description}</span>}
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>

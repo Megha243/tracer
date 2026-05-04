@@ -57,6 +57,10 @@ class Settings(BaseSettings):
     # Log format: "text" for human-readable, "json" for structured (prod/cloud)
     LOG_FORMAT: str = "text"
 
+    # Trusted proxy IPs for X-Forwarded-For header processing.
+    # Comma-separated list. Use private ranges for production (e.g. "10.0.0.0/8,172.16.0.0/12").
+    TRUSTED_PROXY_IPS: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["127.0.0.1"])
+
     # ------- Email (SMTP) -------
     SMTP_HOST: str | None = None
     SMTP_PORT: int = 587
@@ -72,6 +76,14 @@ class Settings(BaseSettings):
     @field_validator("BACKEND_CORS_ORIGINS", mode="before")
     @classmethod
     def _split_cors(cls, v):
+        """Turn 'a,b,c' into ['a','b','c'] before validation."""
+        if isinstance(v, str):
+            return [o.strip() for o in v.split(",") if o.strip()]
+        return v
+
+    @field_validator("TRUSTED_PROXY_IPS", mode="before")
+    @classmethod
+    def _split_proxy_ips(cls, v):
         """Turn 'a,b,c' into ['a','b','c'] before validation."""
         if isinstance(v, str):
             return [o.strip() for o in v.split(",") if o.strip()]

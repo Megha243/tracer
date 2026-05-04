@@ -51,15 +51,18 @@ const ProjectDetail = () => {
   const [tab, setTab] = useState<Tab>("board");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingIssue, setEditingIssue] = useState<Issue | null>(null);
-  const [viewingIssue, setViewingIssue] = useState<Issue | null>(null);
+  const [viewingIssueId, setViewingIssueId] = useState<number | null>(null);
   const [confirmDeleteIssueId, setConfirmDeleteIssueId] = useState<number | null>(null);
   const [confirmRemoveMemberId, setConfirmRemoveMemberId] = useState<string | null>(null);
+
+  // Derive viewingIssue from live data so it stays fresh after mutations
+  const viewingIssue = viewingIssueId != null ? issues.find((i) => i.id === viewingIssueId) ?? null : null;
 
   const createMut = useCreateProjectIssue(projectId);
   const updateMut = useUpdateProjectIssueOptimistic(projectId);
   const deleteMut = useDeleteProjectIssue(projectId);
-  const updateProjectMut = useUpdateProject(projectId ?? 0);
-  const deleteProjectMut = useDeleteProject(projectId ?? 0);
+  const updateProjectMut = useUpdateProject(projectId);
+  const deleteProjectMut = useDeleteProject(projectId);
   const { addToast } = useToast();
 
   const handleCreateIssue = async (data: IssueCreateRequest) => {
@@ -83,7 +86,7 @@ const ProjectDetail = () => {
   const confirmDeleteIssue = () => {
     if (confirmDeleteIssueId == null) return;
     deleteMut.mutate(confirmDeleteIssueId, { onSuccess: () => addToast("success", "Issue deleted.") });
-    setViewingIssue(null);
+    setViewingIssueId(null);
     setConfirmDeleteIssueId(null);
   };
 
@@ -100,9 +103,9 @@ const ProjectDetail = () => {
     );
   }, [updateMut, addToast]);
 
-  const openCreateDrawer = () => { setViewingIssue(null); setEditingIssue(null); setDrawerOpen(true); };
-  const openEditDrawer = (issue: Issue) => { setViewingIssue(null); setEditingIssue(issue); setDrawerOpen(true); };
-  const openDetailView = (issue: Issue) => { setDrawerOpen(false); setEditingIssue(null); setViewingIssue(issue); };
+  const openCreateDrawer = () => { setViewingIssueId(null); setEditingIssue(null); setDrawerOpen(true); };
+  const openEditDrawer = (issue: Issue) => { setViewingIssueId(null); setEditingIssue(issue); setDrawerOpen(true); };
+  const openDetailView = (issue: Issue) => { setDrawerOpen(false); setEditingIssue(null); setViewingIssueId(issue.id); };
 
   const handleUpdateProject = async (data: { title?: string; description?: string | null }) => {
     await updateProjectMut.mutateAsync(data);
@@ -176,6 +179,9 @@ const ProjectDetail = () => {
         </div>
         <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
           <button type="button" className="btn btn--primary" onClick={openCreateDrawer}>+ New Issue</button>
+          {isOwner && (
+            <button type="button" className="btn btn--secondary" onClick={() => setTab("settings")}>Manage Tags</button>
+          )}
           <Link to="/projects" className="btn btn--ghost">All projects</Link>
         </div>
       </div>
@@ -210,7 +216,7 @@ const ProjectDetail = () => {
         <div style={{ padding: 16 }} role="tabpanel">
           {viewingIssue && (tab === "board" || tab === "list") ? (
             <div>
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setViewingIssue(null)} style={{ marginBottom: 12 }}>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setViewingIssueId(null)} style={{ marginBottom: 12 }}>
                 &larr; Back to {tab}
               </button>
 
@@ -252,6 +258,16 @@ const ProjectDetail = () => {
                     <div className="detail-item" style={{ gridColumn: "1 / -1" }}>
                       <div className="detail-item__label">Description</div>
                       <div className="detail-item__value" style={{ whiteSpace: "pre-wrap" }}>{viewingIssue.description}</div>
+                    </div>
+                  )}
+                  {viewingIssue.tags.length > 0 && (
+                    <div className="detail-item" style={{ gridColumn: "1 / -1" }}>
+                      <div className="detail-item__label">Tags</div>
+                      <div className="detail-item__value">
+                        {viewingIssue.tags.map((t) => (
+                          <span key={t.id} className="tag-chip" style={{ marginRight: 4 }}>{t.name}</span>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -306,6 +322,7 @@ const ProjectDetail = () => {
       {drawerOpen && (
         <IssueDrawer
           issue={editingIssue}
+          projectId={project.id}
           members={project.members}
           onClose={() => { setDrawerOpen(false); setEditingIssue(null); }}
           onSubmit={async (data) => {

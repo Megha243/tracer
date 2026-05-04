@@ -13,7 +13,7 @@ import {
 
 const PAGE_SIZE = 20;
 
-type Filters = { status: IssueStatus | ""; priority: IssuePriority | ""; assignee: string; q: string };
+type Filters = { status: IssueStatus | ""; priority: IssuePriority | ""; assignee: string; q: string; tag: string; sort_by: string; sort_order: string };
 
 const formatDate = (iso: string): string => {
   const d = new Date(iso);
@@ -28,7 +28,7 @@ const describeIssue = (description: string | null): string => {
 };
 
 const IssueList = () => {
-  const [filters, setFilters] = useState<Filters>({ status: "", priority: "", assignee: "", q: "" });
+  const [filters, setFilters] = useState<Filters>({ status: "", priority: "", assignee: "", q: "", tag: "", sort_by: "created_at", sort_order: "desc" });
   const [debouncedQ, setDebouncedQ] = useState("");
   const [offset, setOffset] = useState(0);
   const { data: users = [] } = useUsers();
@@ -43,23 +43,26 @@ const IssueList = () => {
     ...(filters.priority ? { priority: filters.priority } : {}),
     ...(filters.assignee ? { assignee: filters.assignee } : {}),
     ...(debouncedQ ? { q: debouncedQ } : {}),
+    ...(filters.tag ? { tag: filters.tag } : {}),
+    sort_by: filters.sort_by,
+    sort_order: filters.sort_order,
     offset,
     limit: PAGE_SIZE,
-  }), [filters.status, filters.priority, filters.assignee, debouncedQ, offset]);
+  }), [filters.status, filters.priority, filters.assignee, debouncedQ, filters.tag, filters.sort_by, filters.sort_order, offset]);
 
   const { data: paginatedData, isLoading: loading, error } = useIssues(queryFilters);
   const items = paginatedData?.items ?? [];
   const total = paginatedData?.total ?? 0;
 
   // Reset offset when filters change
-  const resetKey = useMemo(() => `${filters.status}|${filters.priority}|${filters.assignee}|${debouncedQ}`, [filters.status, filters.priority, filters.assignee, debouncedQ]);
+  const resetKey = useMemo(() => `${filters.status}|${filters.priority}|${filters.assignee}|${debouncedQ}|${filters.tag}|${filters.sort_by}|${filters.sort_order}`, [filters.status, filters.priority, filters.assignee, debouncedQ, filters.tag, filters.sort_by, filters.sort_order]);
   useEffect(() => { setOffset(0); }, [resetKey]);
 
   const stats = useMemo(() => [
     { label: "Total", value: total },
     { label: "Open (page)", value: items.filter((i) => i.status === "open").length },
     { label: "High/Critical (page)", value: items.filter((i) => i.priority === "high" || i.priority === "critical").length },
-    { label: "Comments (page)", value: items.reduce((c, i) => c + i.comments.length, 0) },
+    { label: "Comments (page)", value: items.reduce((c, i) => c + (i.comments?.length ?? 0), 0) },
   ], [items, total]);
 
   return (
@@ -101,7 +104,28 @@ const IssueList = () => {
             <option value="">All assignees</option>
             {users.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
           </select>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setFilters({ status: "", priority: "", assignee: "", q: "" })}>
+          <input
+            className="input" type="text" placeholder="Filter by tag..."
+            value={filters.tag} onChange={(e) => setFilters((f) => ({ ...f, tag: e.target.value }))}
+            style={{ maxWidth: 140 }}
+          />
+          <select className="select" value={filters.sort_by} onChange={(e) => setFilters((f) => ({ ...f, sort_by: e.target.value }))} style={{ maxWidth: 150 }}>
+            <option value="created_at">Sort: Created</option>
+            <option value="updated_at">Sort: Updated</option>
+            <option value="title">Sort: Title</option>
+            <option value="priority">Sort: Priority</option>
+            <option value="status">Sort: Status</option>
+          </select>
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            onClick={() => setFilters((f) => ({ ...f, sort_order: f.sort_order === "asc" ? "desc" : "asc" }))}
+            aria-label={`Sort ${filters.sort_order === "asc" ? "descending" : "ascending"}`}
+            title={filters.sort_order === "asc" ? "Ascending — click for descending" : "Descending — click for ascending"}
+          >
+            {filters.sort_order === "asc" ? "\u2191" : "\u2193"}
+          </button>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setFilters({ status: "", priority: "", assignee: "", q: "", tag: "", sort_by: "created_at", sort_order: "desc" })}>
             Clear
           </button>
         </div>

@@ -19,6 +19,7 @@ Usage in a service::
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -31,6 +32,7 @@ logger = logging.getLogger(__name__)
 # Lazy-initialised Redis connection (None until first use)
 _redis: Any = None
 _redis_checked = False
+_init_lock = asyncio.Lock()
 
 
 async def _get_redis():
@@ -38,28 +40,32 @@ async def _get_redis():
     global _redis, _redis_checked
     if _redis_checked:
         return _redis
-    _redis_checked = True
+    async with _init_lock:
+        if _redis_checked:
+            return _redis
 
-    if not settings.REDIS_URL:
-        logger.info("REDIS_URL not set — response caching disabled")
-        return None
+        if not settings.REDIS_URL:
+            logger.info("REDIS_URL not set — response caching disabled")
+            _redis_checked = True
+            return None
 
-    try:
-        import redis.asyncio as aioredis
+        try:
+            import redis.asyncio as aioredis
 
-        _redis = aioredis.from_url(
-            settings.REDIS_URL,
-            decode_responses=True,
-            socket_connect_timeout=2,
-        )
-        await _redis.ping()
-        logger.info("Redis cache connected at %s", settings.REDIS_URL)
-    except Exception:
-        logger.warning(
-            "Could not connect to Redis — caching disabled",
-            exc_info=True,
-        )
-        _redis = None
+            _redis = aioredis.from_url(
+                settings.REDIS_URL,
+                decode_responses=True,
+                socket_connect_timeout=2,
+            )
+            await _redis.ping()
+            logger.info("Redis cache connected at %s", settings.REDIS_URL)
+        except Exception:
+            logger.warning(
+                "Could not connect to Redis — caching disabled",
+                exc_info=True,
+            )
+            _redis = None
+        _redis_checked = True
     return _redis
 
 
@@ -114,7 +120,7 @@ async def cache_invalidate(pattern: str) -> None:
             )
             if keys:
                 await r.delete(*keys)
-            if cursor == 0:
+            if str(cursor) == "0":
                 break
     except Exception:
         logger.debug(

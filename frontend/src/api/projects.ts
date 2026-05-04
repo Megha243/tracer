@@ -9,6 +9,7 @@ import type {
   ProjectUpdateRequest,
   ProjectMember,
   ProjectInvitation,
+  ProjectTag,
 } from "../types/project";
 import type { Issue } from "../types/api";
 import type { IssueCreateRequest, IssueUpdateRequest } from "../types/api";
@@ -151,4 +152,22 @@ export async function acceptInvitation(token: string): Promise<ProjectInvitation
 }
 
 // Re-export types for convenience
-export type { Project, ProjectMember, ProjectInvitation };
+export type { Project, ProjectMember, ProjectInvitation, ProjectTag };
+
+// ---------------------------------------------------------------------------
+// Project Tags
+// ---------------------------------------------------------------------------
+
+export async function listProjectTags(projectId: number): Promise<ProjectTag[]> {
+  const { data } = await api.get<ProjectTag[]>(`/projects/${projectId}/tags`);
+  return data;
+}
+
+export async function createProjectTag(projectId: number, name: string): Promise<ProjectTag> {
+  const { data } = await api.post<ProjectTag>(`/projects/${projectId}/tags`, { name });
+  return data;
+}
+
+export async function deleteProjectTag(projectId: number, tagId: number): Promise<void> {
+  await api.delete(`/projects/${projectId}/tags/${tagId}`);
+}

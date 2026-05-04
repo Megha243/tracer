@@ -12,7 +12,7 @@ from app.models.tag import Tag
 from app.models.user import User, UserRole
 from app.repositories.issue import IssueRepository
 from app.repositories.project import ProjectRepository
-from app.schemas.issue import UNSET, IssueCreate, IssueUpdate, PaginatedIssueList
+from app.schemas.issue import IssueCreate, IssueUpdate, PaginatedIssueList
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +52,7 @@ class IssueService:
         assignee_id: UUID | None,
         project_id: int | None,
         q: str | None,
+        tag: str | None = None,
         sort_by: str = "created_at",
         sort_order: str = "desc",
         offset: int,
@@ -64,6 +65,7 @@ class IssueService:
             assignee_id=assignee_id,
             project_id=project_id,
             q=q,
+            tag=tag,
             sort_by=sort_by,
             sort_order=sort_order,
             offset=offset,
@@ -80,6 +82,7 @@ class IssueService:
             assignee_id=assignee_id,
             project_id=project_id,
             q=q,
+            tag=tag,
             sort_by=sort_by,
             sort_order=sort_order,
             offset=offset,
@@ -91,6 +94,7 @@ class IssueService:
             assignee_id=assignee_id,
             project_id=project_id,
             q=q,
+            tag=tag,
         )
         result = PaginatedIssueList(
             items=items,
@@ -130,13 +134,13 @@ class IssueService:
             )
         if data.title is not None:
             issue.title = data.title
-        if data.description is not UNSET:
+        if "description" in data.model_fields_set:
             issue.description = data.description
         if data.status is not None:
             issue.status = data.status.value
         if data.priority is not None:
             issue.priority = data.priority.value
-        if data.assignee_id is not UNSET:
+        if "assignee_id" in data.model_fields_set:
             issue.assignee_id = data.assignee_id
 
         if data.tags is not None:

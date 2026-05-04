@@ -38,6 +38,8 @@ export async function logoutAndInvalidateSession(): Promise<void> {
   } catch {
     // Ignore server errors: we still clear local auth state.
   } finally {
+    // Clear the session hint cookie so refresh() won't fire on next load
+    document.cookie = "logged_in=; path=/; max-age=0";
     authStore.clear();
   }
 }
@@ -62,9 +64,4 @@ export async function verifyEmail(token: string): Promise<TokenPair> {
 
 export async function resendVerification(email: string): Promise<void> {
   await api.post("/auth/resend-verification", { email });
-}
-
-export async function updateProfile(data: { username: string }): Promise<User> {
-  const { data: user } = await api.patch<User>("/auth/me", data);
-  return user;
 }

@@ -3,6 +3,7 @@ import type { Project } from "../../types/project";
 import ConfirmDialog from "../ConfirmDialog";
 import { extractErrorMessage } from "../../utils/errors";
 import { useToast } from "../toast";
+import { useProjectTags, useCreateProjectTag, useDeleteProjectTag } from "../../hooks/useProjectQueries";
 
 type Props = {
   project: Project;
@@ -17,6 +18,36 @@ const ProjectSettings = ({ project, onUpdateProject, onDeleteProject }: Props) =
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const { addToast } = useToast();
+
+  // Tag management
+  const { data: projectTags = [] } = useProjectTags(project.id);
+  const createTagMut = useCreateProjectTag(project.id);
+  const deleteTagMut = useDeleteProjectTag(project.id);
+  const [newTag, setNewTag] = useState("");
+  const [confirmDeleteTagId, setConfirmDeleteTagId] = useState<number | null>(null);
+
+  const handleAddTag = async () => {
+    const name = newTag.trim().toLowerCase();
+    if (!name) return;
+    try {
+      await createTagMut.mutateAsync(name);
+      setNewTag("");
+      addToast("success", `Tag "${name}" created.`);
+    } catch (err) {
+      addToast("error", extractErrorMessage(err, "Failed to create tag."));
+    }
+  };
+
+  const handleDeleteTag = async (tagId: number) => {
+    try {
+      await deleteTagMut.mutateAsync(tagId);
+      addToast("success", "Tag deleted.");
+    } catch (err) {
+      addToast("error", extractErrorMessage(err, "Failed to delete tag."));
+    } finally {
+      setConfirmDeleteTagId(null);
+    }
+  };
 
   const handleSave = async () => {
     if (!title.trim()) { setError("Title is required."); return; }
@@ -33,8 +64,13 @@ const ProjectSettings = ({ project, onUpdateProject, onDeleteProject }: Props) =
   };
 
   const handleDelete = async () => {
-    await onDeleteProject();
-    setConfirmOpen(false);
+    try {
+      await onDeleteProject();
+      setConfirmOpen(false);
+    } catch (err) {
+      setError(extractErrorMessage(err, "Failed to delete project."));
+      setConfirmOpen(false);
+    }
   };
 
   return (
@@ -60,6 +96,64 @@ const ProjectSettings = ({ project, onUpdateProject, onDeleteProject }: Props) =
           </button>
         </div>
       </div>
+
+      {/* Tag Management */}
+      <div style={{ marginTop: 28 }}>
+        <h3 style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600, color: "var(--c-text-strong)" }}>Project Tags</h3>
+        <p style={{ fontSize: 13, color: "var(--c-text-muted)", marginBottom: 12 }}>
+          Define reusable tags for issues in this project. Members can select from these when creating or editing issues.
+        </p>
+
+        <div style={{ display: "flex", gap: 8, marginBottom: 12, maxWidth: 480 }}>
+          <input
+            className="input"
+            type="text"
+            placeholder="New tag name..."
+            value={newTag}
+            onChange={(e) => setNewTag(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void handleAddTag(); } }}
+            style={{ flex: 1 }}
+          />
+          <button
+            type="button"
+            className="btn btn--primary btn--sm"
+            disabled={!newTag.trim() || createTagMut.isPending}
+            onClick={() => void handleAddTag()}
+          >
+            {createTagMut.isPending ? "Adding..." : "Add Tag"}
+          </button>
+        </div>
+
+        {projectTags.length === 0 ? (
+          <p style={{ fontSize: 13, color: "var(--c-text-muted)" }}>No tags yet. Add one above.</p>
+        ) : (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {projectTags.map((t) => (
+              <span key={t.id} className="tag-input__chip" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                {t.name}
+                <button
+                  type="button"
+                  className="tag-input__remove"
+                  onClick={() => setConfirmDeleteTagId(t.id)}
+                  aria-label={`Delete tag ${t.name}`}
+                >
+                  &times;
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <ConfirmDialog
+        open={confirmDeleteTagId != null}
+        title="Delete Tag"
+        message="Are you sure? This will remove the tag definition. Existing issues that use this tag name will keep their tags."
+        confirmLabel="Delete"
+        variant="warning"
+        onConfirm={() => confirmDeleteTagId != null ? void handleDeleteTag(confirmDeleteTagId) : undefined}
+        onCancel={() => setConfirmDeleteTagId(null)}
+      />
 
       <div className="danger-zone" style={{ marginTop: 28 }}>
         <h3 style={{ margin: "0 0 6px", fontSize: 14, fontWeight: 600, color: "var(--c-danger)" }}>Danger Zone</h3>
