@@ -47,12 +47,12 @@ const EditIssue = () => {
   const [statusError, setStatusError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  // Populate form once issue loads
+  // Populate form once issue loads (only on first load, not on refetch)
   useEffect(() => {
-    if (!issueData) return;
+    if (!issueData || baseline !== null) return;
     const state: FormState = { title: issueData.title, description: issueData.description ?? "", status: issueData.status, priority: issueData.priority, assignee_id: issueData.assignee_id ?? "" };
     setBaseline(state); setForm(state);
-  }, [issueData]);
+  }, [issueData, baseline]);
 
   const diff = useMemo(() => {
     if (!baseline || !form) return {} as IssueUpdateRequest;

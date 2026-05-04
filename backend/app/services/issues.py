@@ -1,15 +1,19 @@
 from __future__ import annotations
 
+import logging
 from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import cache_get, cache_invalidate, cache_set, make_cache_key
 from app.models.issue import ALLOWED_STATUS_TRANSITIONS, Issue, IssueStatus
 from app.models.user import User, UserRole
 from app.repositories.issue import IssueRepository
 from app.repositories.project import ProjectRepository
 from app.schemas.issue import UNSET, IssueCreate, IssueUpdate, PaginatedIssueList
+
+logger = logging.getLogger(__name__)
 
 
 class IssueService:
@@ -27,7 +31,9 @@ class IssueService:
             created_by=current_user.id,
             project_id=data.project_id,
         )
-        return await self.repo.create(issue=issue)
+        result = await self.repo.create(issue=issue)
+        await cache_invalidate("tracer:issues:*")
+        return result
 
     async def get(self, *, issue_id: int) -> Issue:
         issue = await self.repo.get_by_id(issue_id)
@@ -48,6 +54,23 @@ class IssueService:
         offset: int,
         limit: int,
     ) -> PaginatedIssueList:
+        cache_key = make_cache_key(
+            "issues:list",
+            status=status,
+            priority=priority,
+            assignee_id=assignee_id,
+            project_id=project_id,
+            q=q,
+            sort_by=sort_by,
+            sort_order=sort_order,
+            offset=offset,
+            limit=limit,
+        )
+        cached = await cache_get(cache_key)
+        if cached is not None:
+            logger.debug("Cache HIT for %s", cache_key)
+            return PaginatedIssueList(**cached)
+
         items = await self.repo.list(
             status=status,
             priority=priority,
@@ -66,12 +89,14 @@ class IssueService:
             project_id=project_id,
             q=q,
         )
-        return PaginatedIssueList(
+        result = PaginatedIssueList(
             items=items,
             total=total,
             offset=offset,
             limit=limit,
         )
+        await cache_set(cache_key, result.model_dump(mode="json"), ttl=30)
+        return result
 
     async def update(self, *, issue_id: int, data: IssueUpdate, current_user: User) -> Issue:
         issue = await self.get(issue_id=issue_id)
@@ -111,7 +136,9 @@ class IssueService:
         if data.assignee_id is not UNSET:
             issue.assignee_id = data.assignee_id
 
-        return await self.repo.update(issue=issue)
+        result = await self.repo.update(issue=issue)
+        await cache_invalidate("tracer:issues:*")
+        return result
 
     @staticmethod
     def _validate_status_transition(*, current: IssueStatus, target: IssueStatus) -> None:
@@ -138,3 +165,4 @@ class IssueService:
                 detail="Only the issue creator or an owner can delete this issue",
             )
         await self.repo.delete(issue=issue)
+        await cache_invalidate("tracer:issues:*")

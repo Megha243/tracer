@@ -75,7 +75,7 @@ const CommentItem = memo(({ comment, depth, issueId, currentUserId, projectOwner
   };
 
   return (
-    <div style={{ marginLeft: depth > 0 ? Math.min(depth, 4) * 16 : 0 }}>
+    <div className={`comment-thread${depth > 0 ? " comment-thread--nested" : ""}`} style={{ "--depth": depth } as React.CSSProperties}>
       <div className="comment">
         <div className="comment__head">
           <span className="comment__avatar">{(comment.author_name ?? "?")[0].toUpperCase()}</span>
@@ -110,7 +110,7 @@ const CommentItem = memo(({ comment, depth, issueId, currentUserId, projectOwner
       </div>
 
       {replying && (
-        <div style={{ marginLeft: 16, marginTop: 4 }}>
+        <div className="comment-thread__reply-form">
           <textarea className="textarea" placeholder="Write a reply..." rows={2} value={body} onChange={(e) => setBody(e.target.value)} autoFocus style={{ minHeight: 50 }} />
           <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
             <button type="button" className="btn btn--primary btn--sm" disabled={busy || !body.trim()} onClick={() => void handleReply()}>Reply</button>

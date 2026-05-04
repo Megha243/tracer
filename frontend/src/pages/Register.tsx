@@ -76,7 +76,7 @@ const Register = () => {
         <h1 className="auth__title">Create your account</h1>
         <p className="auth__subtitle">Start tracking issues in under a minute.</p>
 
-        {formError && <div className="alert alert--error">{formError}</div>}
+        {formError && <div className="alert alert--error" role="alert">{formError}</div>}
 
         <form className="auth__form" onSubmit={onSubmit} noValidate>
           <div className="field">
@@ -113,11 +113,14 @@ const Register = () => {
                 type={showPw ? "text" : "password"} autoComplete="new-password"
                 placeholder="At least 8 characters" value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={Boolean(errors.password)}
                 disabled={submitting} style={{ paddingRight: 56 }}
               />
               <button
                 type="button" className="auth__pw-toggle"
                 onClick={() => setShowPw((v) => !v)}
+                aria-label={showPw ? "Hide password" : "Show password"}
+                aria-pressed={showPw}
                 style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)" }}
               >
                 {showPw ? "Hide" : "Show"}

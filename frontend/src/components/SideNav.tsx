@@ -35,13 +35,11 @@ const SideNav = ({ theme, onToggleTheme }: SideNavProps) => {
 
   return (
     <aside className="snav" aria-label="Primary">
-      <div
+      <button
+        type="button"
         className="snav__brand"
         onClick={() => navigate("/")}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => { if (e.key === "Enter") navigate("/"); }}
-        style={{ cursor: "pointer" }}
+        aria-label="Tracer — go to home"
       >
         <div className="snav__mark" aria-hidden="true">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -52,7 +50,7 @@ const SideNav = ({ theme, onToggleTheme }: SideNavProps) => {
           <div className="snav__name">Tracer</div>
           <div className="snav__tag">Issue Tracker</div>
         </div>
-      </div>
+      </button>
 
       <nav className="snav__nav">
         {NAV.map((item) => (

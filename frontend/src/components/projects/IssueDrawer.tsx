@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import type { Issue, IssueStatus, IssuePriority } from "../../types/api";
 import type { ProjectMember } from "../../types/project";
+import { extractErrorMessage } from "../../utils/errors";
 
 type Props = {
   issue: Issue | null;
@@ -20,6 +21,16 @@ const IssueDrawer = ({ issue, members, onClose, onSubmit, onDelete }: Props) => 
   const [error, setError] = useState<string | null>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
 
+  // Sync state when issue prop changes (e.g. switching from create to edit or different issue)
+  useEffect(() => {
+    setTitle(issue?.title ?? "");
+    setDescription(issue?.description ?? "");
+    setStatus(issue?.status ?? "open");
+    setPriority(issue?.priority ?? "medium");
+    setAssigneeId(issue?.assignee_id ?? "");
+    setError(null);
+  }, [issue]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
@@ -33,7 +44,7 @@ const IssueDrawer = ({ issue, members, onClose, onSubmit, onDelete }: Props) => 
     setSubmitting(true); setError(null);
     try {
       await onSubmit({ title: title.trim(), description: description.trim() || undefined, status, priority, assignee_id: assigneeId || undefined });
-    } catch { setError("Failed to save issue."); }
+    } catch (err) { setError(extractErrorMessage(err, "Failed to save issue.")); }
     finally { setSubmitting(false); }
   };
 
@@ -47,7 +58,7 @@ const IssueDrawer = ({ issue, members, onClose, onSubmit, onDelete }: Props) => 
         </div>
 
         <div className="drawer__body">
-          {error && <div className="alert alert--error">{error}</div>}
+          {error && <div className="alert alert--error" role="alert">{error}</div>}
 
           <div className="field">
             <label className="field__label" htmlFor="drawer-title">Title</label>

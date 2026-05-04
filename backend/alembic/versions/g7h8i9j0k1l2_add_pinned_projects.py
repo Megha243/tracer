@@ -1,7 +1,7 @@
 """add pinned_projects table
 
 Revision ID: g7h8i9j0k1l2
-Revises: f6g7h8i9j0k1
+Revises: e5f6g7h8i9j1
 Create Date: 2026-05-04
 """
 
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 
 # revision identifiers
 revision = "g7h8i9j0k1l2"
-down_revision = "f6g7h8i9j0k1"
+down_revision = "e5f6g7h8i9j1"
 branch_labels = None
 depends_on = None
 

@@ -190,6 +190,7 @@ p { margin: 0; }
 .snav__brand {
   display: flex; align-items: center; gap: 10px;
   padding: 8px 10px; margin-bottom: 8px; cursor: pointer;
+  background: none; border: none; color: inherit; font: inherit; text-align: left; width: 100%;
 }
 
 .snav__mark {
@@ -518,6 +519,17 @@ p { margin: 0; }
 }
 .comment__action-btn:hover { color: var(--c-primary); }
 .comment__action-btn--danger:hover { color: var(--c-danger); }
+
+/* Nested thread styling */
+.comment-thread { position: relative; }
+.comment-thread--nested {
+  margin-left: 16px;
+  padding-left: 12px;
+  border-left: 2px solid var(--c-border);
+  margin-top: 6px;
+}
+.comment-thread--nested:hover { border-left-color: var(--c-primary-soft); }
+.comment-thread__reply-form { margin-top: 6px; padding-left: 4px; }
 
 /* ── Auth Pages ───────────────────────────────────────── */
 .auth {

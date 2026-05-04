@@ -60,7 +60,7 @@ const Login = () => {
         <h1 className="auth__title">Welcome back</h1>
         <p className="auth__subtitle">Sign in to continue tracking your issues.</p>
 
-        {formError && <div className="alert alert--error">{formError}</div>}
+        {formError && <div className="alert alert--error" role="alert">{formError}</div>}
 
         <form className="auth__form" onSubmit={onSubmit} noValidate>
           <div className="field">
@@ -100,6 +100,8 @@ const Login = () => {
                 type="button"
                 className="auth__pw-toggle"
                 onClick={() => setShowPw((v) => !v)}
+                aria-label={showPw ? "Hide password" : "Show password"}
+                aria-pressed={showPw}
                 style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)" }}
               >
                 {showPw ? "Hide" : "Show"}
