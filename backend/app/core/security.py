@@ -120,6 +120,17 @@ def set_auth_cookies(response: Response, access_token: str, refresh_token: str) 
         domain=settings.COOKIE_DOMAIN,
         path="/",
     )
+    # Non-httpOnly session hint so the frontend can skip /auth/me when no session
+    response.set_cookie(
+        key="logged_in",
+        value="1",
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        httponly=False,
+        secure=settings.COOKIE_SECURE,
+        samesite=samesite,
+        domain=settings.COOKIE_DOMAIN,
+        path="/",
+    )
 
 
 def clear_auth_cookies(response: Response) -> None:
@@ -131,6 +142,11 @@ def clear_auth_cookies(response: Response) -> None:
     )
     response.delete_cookie(
         key=settings.REFRESH_COOKIE_NAME,
+        domain=settings.COOKIE_DOMAIN,
+        path="/",
+    )
+    response.delete_cookie(
+        key="logged_in",
         domain=settings.COOKIE_DOMAIN,
         path="/",
     )

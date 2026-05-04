@@ -38,13 +38,14 @@ Track decisions and deviations from the original spec **here** so future session
 
 ### Open drift
 
-- **2026-04-24 — `docs/standards/` directory missing.** CLAUDE.md references it as source of truth for coding/testing/security/git rules. Either create the standards files or stop citing them until they exist.
 - **2026-04-24 — Root `README.md` is GitLab default template.** Needs project-specific setup, env, deploy, and demo-credential sections before the project is demo-ready.
-- **2026-04-24 — JWT library not selected.** FastAPI has no built-in auth; pick one (`python-jose` + passlib, or `fastapi-users`) before starting auth work and pin it in `requirements.txt`.
 
 ### Resolved
 
 - **2026-04-24 — Framework: FastAPI (not Django/DRF).** Team decision to keep the existing FastAPI scaffold and drop the earlier DRF direction. Spec, stack, API section, and commands updated in this file accordingly.
+- **2026-05-04 — `docs/standards/` directory created.** All 15 standards files now exist. Drift entry closed.
+- **2026-05-04 — JWT library selected.** Using `python-jose` + `passlib[bcrypt]`. Pinned in `requirements.txt`.
+- **2026-05-04 — CI/CD platform mismatch corrected.** CLAUDE.md CI outline updated: actual CI is `.gitlab-ci.yml` deploying backend to Render (Docker/Kaniko) and frontend to Netlify. Earlier GitHub Actions + AWS references were aspirational, not current.
 
 ## Repo Layout
 
@@ -77,13 +78,13 @@ If a user request conflicts with a standard, flag it and prefer the standard unl
 
 ## API Surface (FastAPI)
 
-- `POST   /api/auth/register`
-- `POST   /api/auth/login` → `{access, refresh}`
-- `POST   /api/auth/refresh`
-- `GET    /api/issues`  ·  `POST /api/issues`
-- `GET    /api/issues/{id}`  ·  `PUT|PATCH|DELETE /api/issues/{id}`
-- `GET    /api/issues/{id}/comments`  ·  `POST /api/issues/{id}/comments`
-- `GET    /api/issues?status=&priority=&assignee=&q=`
+- `POST   /api/v1/auth/register`
+- `POST   /api/v1/auth/login` → `{access, refresh}`
+- `POST   /api/v1/auth/refresh`
+- `GET    /api/v1/issues`  ·  `POST /api/v1/issues`
+- `GET    /api/v1/issues/{id}`  ·  `PUT|PATCH|DELETE /api/v1/issues/{id}`
+- `GET    /api/v1/issues/{id}/comments`  ·  `POST /api/v1/issues/{id}/comments`
+- `GET    /api/v1/issues?status=&priority=&assignee=&q=&tag=`
 
 Server-side validation required on all write endpoints.
 
@@ -104,25 +105,23 @@ React SPA (S3/CloudFront or Amplify) → FastAPI (Beanstalk/Lightsail, Docker) �
 
 ## CI/CD Outline
 
-**Backend job**
-```yaml
-- uses: actions/setup-python@v5
-  with: { python-version: '3.11' }
-- run: pip install -r backend/requirements.txt
-- run: pytest -q
-```
+Actual CI is `.gitlab-ci.yml` (not GitHub Actions). Backend deploys to **Render** via Docker/Kaniko, frontend deploys to **Netlify**.
 
-**Frontend job**
-```yaml
-- uses: actions/setup-node@v4
-  with: { node-version: '20' }
-- run: npm ci --prefix frontend
-- run: npm run build --prefix frontend
-- uses: actions/upload-artifact@v4
-  with: { name: frontend-dist, path: frontend/dist }
-```
+**Stages:** `lint` → `test` → `build` → `deploy`
 
-Deploy workflow must include a **manual approval step** for prod.
+**Backend jobs**
+- `backend-lint` — `ruff check .`
+- `backend-test` — `pip install -r requirements.txt && pytest -q` (SQLite in-memory)
+- `backend-build-image` — Kaniko builds Docker image, pushes to DockerHub
+- `backend-deploy` — curl Render deploy hook (dev/main branches only)
+- `backend-migrate` — `alembic upgrade head` post-deploy
+
+**Frontend jobs**
+- `frontend-lint` — `npm run lint`
+- `frontend-test` — `npm test`
+- `frontend-build` — `npm run build` (artifact: `frontend/dist`)
+- `frontend-deploy-preview` — Netlify draft deploy for branches
+- `frontend-deploy-prod` — Netlify production deploy (main branch only)
 
 ## Acceptance Criteria
 

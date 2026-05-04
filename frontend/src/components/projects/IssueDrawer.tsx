@@ -2,17 +2,19 @@ import { useState, useEffect, useRef } from "react";
 import type { Issue, IssueStatus, IssuePriority } from "../../types/api";
 import type { ProjectMember } from "../../types/project";
 import { extractErrorMessage } from "../../utils/errors";
-import TagInput from "../TagInput";
+import TagSelector from "../TagSelector";
+import { useProjectTags } from "../../hooks/useProjectQueries";
 
 type Props = {
   issue: Issue | null;
+  projectId: number;
   members: ProjectMember[];
   onClose: () => void;
   onSubmit: (data: { title?: string; description?: string; status?: IssueStatus; priority?: IssuePriority; assignee_id?: string; tags?: string[] }) => Promise<void>;
   onDelete?: () => void;
 };
 
-const IssueDrawer = ({ issue, members, onClose, onSubmit, onDelete }: Props) => {
+const IssueDrawer = ({ issue, projectId, members, onClose, onSubmit, onDelete }: Props) => {
   const [title, setTitle] = useState(issue?.title ?? "");
   const [description, setDescription] = useState(issue?.description ?? "");
   const [status, setStatus] = useState<IssueStatus>(issue?.status ?? "open");
@@ -22,6 +24,7 @@ const IssueDrawer = ({ issue, members, onClose, onSubmit, onDelete }: Props) => 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
+  const { data: projectTags = [] } = useProjectTags(projectId);
 
   // Sync state when issue prop changes (e.g. switching from create to edit or different issue)
   useEffect(() => {
@@ -43,7 +46,6 @@ const IssueDrawer = ({ issue, members, onClose, onSubmit, onDelete }: Props) => 
   const handleSubmit = async () => {
     if (!title.trim()) { setError("Title is required."); return; }
     if (!issue && !description.trim()) { setError("Description is required."); return; }
-    if (!issue && !assigneeId) { setError("Assignee is required."); return; }
     setSubmitting(true); setError(null);
     try {
       await onSubmit({ title: title.trim(), description: description.trim() || undefined, status, priority, assignee_id: assigneeId || undefined, tags: tags.length > 0 ? tags : undefined });
@@ -103,7 +105,12 @@ const IssueDrawer = ({ issue, members, onClose, onSubmit, onDelete }: Props) => 
 
           <div className="field">
             <label className="field__label">Tags</label>
-            <TagInput tags={tags} onChange={setTags} disabled={submitting} />
+            <TagSelector
+              availableTags={projectTags}
+              selected={tags}
+              onChange={setTags}
+              disabled={submitting}
+            />
           </div>
         </div>
 

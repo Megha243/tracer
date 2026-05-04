@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, memo } from "react";
+import { useState, useRef, useCallback, useMemo, memo } from "react";
 import { List } from "react-window";
 import type { Issue } from "../../types/api";
 import type { ProjectMember } from "../../types/project";
@@ -76,7 +76,17 @@ const ProjectBoard = ({ issues, members, onCreateIssue, onViewIssue, onStatusCha
   const [search, setSearch] = useState("");
   const [priorityFilter, setPriorityFilter] = useState<Issue["priority"] | "">("");
   const [assigneeFilter, setAssigneeFilter] = useState("");
+  const [tagFilter, setTagFilter] = useState("");
   const [sortBy, setSortBy] = useState<"priority" | "updated" | "title">("priority");
+
+  // Collect unique tag names for filter dropdown
+  const allTags = useMemo(() => {
+    const set = new Set<string>();
+    for (const i of issues) {
+      for (const t of i.tags) set.add(t.name);
+    }
+    return [...set].sort();
+  }, [issues]);
 
   // Drag state
   const dragItemId = useRef<number | null>(null);
@@ -103,6 +113,7 @@ const ProjectBoard = ({ issues, members, onCreateIssue, onViewIssue, onStatusCha
     if (search && !i.title.toLowerCase().includes(search.toLowerCase())) return false;
     if (priorityFilter && i.priority !== priorityFilter) return false;
     if (assigneeFilter && i.assignee_id !== assigneeFilter) return false;
+    if (tagFilter && !i.tags.some((t) => t.name === tagFilter)) return false;
     return true;
   });
 
@@ -127,6 +138,12 @@ const ProjectBoard = ({ issues, members, onCreateIssue, onViewIssue, onStatusCha
           <option value="">All assignees</option>
           {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.username ?? m.user_id}</option>)}
         </select>
+        {allTags.length > 0 && (
+          <select className="select" value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} style={{ maxWidth: 140 }}>
+            <option value="">All tags</option>
+            {allTags.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        )}
         <select className="select" value={sortBy} onChange={(e) => setSortBy(e.target.value as "priority" | "updated" | "title")} style={{ maxWidth: 150 }}>
           <option value="priority">Sort: Priority</option>
           <option value="updated">Sort: Updated</option>

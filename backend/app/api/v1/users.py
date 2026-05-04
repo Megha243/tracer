@@ -1,6 +1,6 @@
 """User endpoints (v1): list users, profile management."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -50,8 +50,10 @@ async def change_password(
 
 @router.get("", response_model=list[UserRead], summary="List all users")
 async def list_users(
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[UserRead]:
     _ = current_user
-    return await UserRepository(db).list_all()
+    return await UserRepository(db).list_all(offset=offset, limit=limit)

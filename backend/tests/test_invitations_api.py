@@ -85,6 +85,7 @@ def test_invite_member_happy_path(client: TestClient, auth_tokens: dict) -> None
     assert body["invitee_email"] == "inv_bob@example.com"
     assert body["project_id"] == project_id
     assert body["status"] == "pending"
+    # token is included so the accept flow can work in tests
     assert "token" in body
 
 

@@ -11,8 +11,11 @@ import {
   deleteProject,
   pinProject,
   unpinProject,
+  listProjectTags,
+  createProjectTag,
+  deleteProjectTag,
 } from "../api/projects";
-import type { Project, ProjectCreateRequest, ProjectUpdateRequest } from "../types/project";
+import type { Project, ProjectCreateRequest, ProjectUpdateRequest, ProjectTag } from "../types/project";
 import type { Issue, IssueCreateRequest, IssueUpdateRequest } from "../types/api";
 import { queryKeys } from "./queryClient";
 
@@ -51,21 +54,28 @@ export function useCreateProject() {
   });
 }
 
-export function useUpdateProject(projectId: number) {
+export function useUpdateProject(projectId: number | null) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: ProjectUpdateRequest) => updateProject(projectId, data),
+    mutationFn: (data: ProjectUpdateRequest) => {
+      if (projectId == null) return Promise.reject(new Error("No project ID"));
+      return updateProject(projectId, data);
+    },
     onSuccess: () => {
+      if (projectId == null) return;
       qc.invalidateQueries({ queryKey: queryKeys.projects.detail(projectId) });
       qc.invalidateQueries({ queryKey: queryKeys.projects.all });
     },
   });
 }
 
-export function useDeleteProject(projectId: number) {
+export function useDeleteProject(projectId: number | null) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => deleteProject(projectId),
+    mutationFn: () => {
+      if (projectId == null) return Promise.reject(new Error("No project ID"));
+      return deleteProject(projectId);
+    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: queryKeys.projects.all }); },
   });
 }
@@ -175,6 +185,36 @@ export function useDeleteProjectIssue(projectId: number | null) {
     },
     onSettled: () => {
       if (projectId != null) qc.invalidateQueries({ queryKey: queryKeys.projects.issues(projectId) });
+    },
+  });
+}
+
+// ─── Project Tags ────────────────────────────────────────────────────────────
+
+export function useProjectTags(projectId: number | null) {
+  return useQuery<ProjectTag[]>({
+    queryKey: ["projects", projectId, "tags"],
+    queryFn: () => listProjectTags(projectId!),
+    enabled: projectId != null,
+  });
+}
+
+export function useCreateProjectTag(projectId: number | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => createProjectTag(projectId!, name),
+    onSuccess: () => {
+      if (projectId != null) qc.invalidateQueries({ queryKey: ["projects", projectId, "tags"] });
+    },
+  });
+}
+
+export function useDeleteProjectTag(projectId: number | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (tagId: number) => deleteProjectTag(projectId!, tagId),
+    onSuccess: () => {
+      if (projectId != null) qc.invalidateQueries({ queryKey: ["projects", projectId, "tags"] });
     },
   });
 }

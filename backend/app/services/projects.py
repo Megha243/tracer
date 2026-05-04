@@ -131,10 +131,16 @@ class ProjectService:
         members = await self.repo.list_members(
             project_id=project_id, offset=offset, limit=limit
         )
+        # Batch-fetch all users in one query to avoid N+1
+        user_ids = [m.user_id for m in members]
+        if project.created_by not in user_ids:
+            user_ids.append(project.created_by)
+        users_map = await self.users.get_by_ids(user_ids)
+
         result = []
         owner_found = False
         for m in members:
-            user = await self.users.get_by_id(m.user_id)
+            user = users_map.get(m.user_id)
             is_owner = m.user_id == project.created_by
             if is_owner:
                 owner_found = True
@@ -148,7 +154,7 @@ class ProjectService:
             )
         # Ensure the owner always appears even if not in project_members
         if not owner_found and offset == 0:
-            owner = await self.users.get_by_id(project.created_by)
+            owner = users_map.get(project.created_by)
             result.insert(0, {
                 "user_id": project.created_by,
                 "username": owner.username if owner else None,

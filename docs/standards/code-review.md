@@ -116,36 +116,112 @@ The author can apply with one click.
 
 ### Backend (Python/FastAPI)
 
-- [ ] Business logic is in services, not route handlers
-- [ ] DB queries are in repositories, not services
-- [ ] Proper type hints everywhere
-- [ ] Async used correctly (no sync DB calls in async context)
-- [ ] Permissions checked (who can do what?)
-- [ ] Validation on inputs (Pydantic schemas)
-- [ ] Errors raised as domain exceptions, not raw `HTTPException`
-- [ ] N+1 queries avoided (`selectinload` / `joinedload` where needed)
-- [ ] Tests cover happy path + edge cases + permission failures
+- [x] Business logic is in services, not route handlers — **mostly fixed, see open issues**
+- [x] DB queries are in repositories, not services — **mostly fixed, see open issues**
+- [ ] Proper type hints everywhere — **not fixed, see open issues**
+- [x] Async used correctly (no sync DB calls in async context)
+- [x] Permissions checked (who can do what?)
+- [x] Validation on inputs (Pydantic schemas)
+- [x] Errors raised as domain exceptions, not raw `HTTPException` — **mostly fixed, see open issues**
+- [x] N+1 queries avoided (`selectinload` / `joinedload` where needed) — **mostly fixed, see open issues**
+- [x] Tests cover happy path + edge cases + permission failures
 
 ### Frontend (React/TS)
 
-- [ ] No `any` types without justification
-- [ ] Loading, error, empty states handled
-- [ ] Form validation uses Zod schemas
-- [ ] API calls go through the `api/` layer, not inline fetches
-- [ ] No useEffect misuse (e.g., fetching data)
-- [ ] Accessibility: alt text, aria labels, keyboard nav
-- [ ] Responsive (works on mobile)
-- [ ] No memory leaks (cleanup in useEffect)
+- [x] No `any` types without justification
+- [x] Loading, error, empty states handled
+- [ ] Form validation uses Zod schemas — **not fixed, see open issues**
+- [x] API calls go through the `api/` layer, not inline fetches
+- [x] No useEffect misuse (e.g., fetching data) — **mostly fixed, see open issues**
+- [x] Accessibility: alt text, aria labels, keyboard nav
+- [ ] Responsive (works on mobile) — **not fixed, see open issues**
+- [x] No memory leaks (cleanup in useEffect)
 
 ### Universal
 
 - [ ] PR size is reasonable
-- [ ] Tests are meaningful (not just coverage padding)
-- [ ] Naming is clear
-- [ ] No commented-out code
-- [ ] No console.log / print statements
-- [ ] Error messages help the user (not just the dev)
-- [ ] Docs updated if behavior changed
+- [x] Tests are meaningful (not just coverage padding)
+- [x] Naming is clear
+- [x] No commented-out code
+- [x] No console.log / print statements
+- [x] Error messages help the user (not just the dev)
+- [ ] Docs updated if behavior changed — **not fixed, see open issues**
+
+---
+
+## Open Issues (last audited 2026-05-04)
+
+Issues found during the codebase audit that still need to be addressed. Grouped by severity.
+
+### Not Fixed
+
+These items are not addressed at all and need full implementation.
+
+#### 1. Missing type hints (Backend)
+
+All four route handlers in `app/api/v1/comments.py` (lines 27, 37, 55, 78) have no return type annotations. The `_apply_filters` method in `app/repositories/issue.py:39` has an untyped `stmt` parameter and no return type.
+
+**Fix:** Add return type annotations to every function missing them.
+
+#### 2. No Zod validation on forms (Frontend)
+
+Zod is not installed. All form validation is done with imperative inline logic (manual `validate()` functions in `Login.tsx`, `Register.tsx`, `CreateIssue.tsx`, `EditIssue.tsx`, `ForgotPassword.tsx`, `ResetPassword.tsx`).
+
+**Fix:** Install `zod`, define schemas for each form, and replace the manual `validate()` functions with Zod `.parse()` / `.safeParse()`.
+
+#### 3. Responsive design is minimal (Frontend)
+
+The entire app (`index.css`, 989 lines) has only 3 `@media` queries, all at a single 768px breakpoint. No responsive treatment for auth pages, profile, issue detail, create/edit forms, or the project board on tablets or small mobile screens.
+
+**Fix:** Add breakpoints for tablet (1024px) and small mobile (480px). Ensure forms, the project board, and detail views adapt to narrow viewports.
+
+#### 4. Documentation is stale (Universal)
+
+- `docs/HLD.md` and `docs/LLD.md` are empty (0 lines each).
+- No root `README.md` exists.
+- The API surface in `CLAUDE.md` does not include projects, invitations, email verification, password reset, or user listing endpoints that are already implemented.
+
+**Fix:** Populate HLD/LLD with current architecture, write a project README with setup/env/deploy/demo instructions, and update CLAUDE.md's API surface to match reality.
+
+### Mostly Fixed
+
+These items are largely addressed but have specific remaining violations.
+
+#### 5. Business logic leaking into route handlers (Backend)
+
+- `app/api/v1/comments.py:56-57, 79-80` — `update_comment` and `delete_comment` handlers call `IssueRepository(db).get_by_id()` directly to get `project_owner_id`. This ownership-check logic belongs in the service.
+- `app/api/v1/users.py:57` — `list_users` calls `UserRepository(db).list_all()` directly, bypassing the service layer. There is no `UserService` for this operation.
+
+**Fix:** Move the project-owner lookup into `CommentService`. Create a `UserService.list_all()` and call it from the handler.
+
+#### 6. Direct DB call in service layer (Backend)
+
+- `app/services/projects.py:192-195` — `ProjectService._to_read()` calls `await self.db.refresh(project, ...)` directly on the SQLAlchemy session instead of going through the repository.
+
+**Fix:** Add a `refresh` or `load_relations` method to `ProjectRepository` and call that instead.
+
+#### 7. Raw HTTPException in non-service code (Backend)
+
+- `app/api/v1/auth.py:161-163` — The `refresh` handler raises `HTTPException` directly for the missing-token case instead of using `AuthenticationError`.
+- `app/core/deps.py:31-35, 46, 49, 54, 63` — `get_current_user` and `require_role` raise `HTTPException` directly.
+
+**Fix:** Replace with the domain exceptions from `app/core/exceptions.py` (`AuthenticationError`, `ForbiddenError`) for consistency.
+
+#### 8. N+1 query in project members (Backend)
+
+- `app/services/projects.py:122` — `list_members` loops through members and calls `await self.users.get_by_id(m.user_id)` for each one. With N members this fires N separate queries.
+- `app/repositories/invitation.py:24-26` — `get_by_token` and `get_by_id` do not eagerly load `inviter` or `project` relationships, causing `InvitationService._to_read` to produce `None` values.
+
+**Fix:** Use a single query with `selectinload(ProjectMember.user)` in the repository. Add `joinedload` for invitation relationships.
+
+#### 9. useEffect data fetching (Frontend)
+
+Three components fetch data directly in `useEffect` instead of using React Query mutations:
+- `src/pages/AcceptInvitation.tsx:15-33`
+- `src/pages/VerifyEmail.tsx:25-44`
+- `src/components/ProjectMembers.tsx:45-47`
+
+**Fix:** Convert these to `useMutation` hooks from React Query for consistency and proper loading/error state management.
 
 ---
 

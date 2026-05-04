@@ -45,7 +45,7 @@ const Login = () => {
       await authApi.login({ email: email.trim(), password });
       await refresh();
       addToast("success", "Welcome back!");
-      navigate("/", { replace: true });
+      // Navigation is handled by the useEffect watching state.status
     } catch (error) {
       setFormError(extractErrorMessage(error, "Invalid email or password."));
     } finally {

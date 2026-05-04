@@ -189,7 +189,9 @@ const ProjectMembers = ({ projectId, members, isOwner, onRemoveMember }: Props) 
         variant="danger"
         onConfirm={() => {
           if (confirmRemoveUserId != null) {
-            void onRemoveMember(confirmRemoveUserId).then(() => setConfirmRemoveUserId(null));
+            void onRemoveMember(confirmRemoveUserId)
+              .then(() => setConfirmRemoveUserId(null))
+              .catch(() => { addToast("error", "Failed to remove member."); setConfirmRemoveUserId(null); });
           }
         }}
         onCancel={() => setConfirmRemoveUserId(null)}

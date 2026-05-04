@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models.user import UserRole
+from app.schemas._validators import validate_password_complexity
 
 
 class UserBase(BaseModel):
@@ -31,18 +32,7 @@ class UserCreate(UserBase):
     @classmethod
     def password_complexity(cls, v: str) -> str:
         """Enforce minimum password complexity rules."""
-        errors: list[str] = []
-        if not any(c.isupper() for c in v):
-            errors.append("at least one uppercase letter")
-        if not any(c.islower() for c in v):
-            errors.append("at least one lowercase letter")
-        if not any(c.isdigit() for c in v):
-            errors.append("at least one digit")
-        if not any(c in "!@#$%^&*()_+-=[]{}|;:',.<>?/`~" for c in v):
-            errors.append("at least one special character")
-        if errors:
-            raise ValueError("Password must contain: " + ", ".join(errors))
-        return v
+        return validate_password_complexity(v)
 
 
 class UserRead(UserBase):
@@ -79,15 +69,4 @@ class ChangePasswordRequest(BaseModel):
     @field_validator("new_password")
     @classmethod
     def password_complexity(cls, v: str) -> str:
-        errors: list[str] = []
-        if not any(c.isupper() for c in v):
-            errors.append("at least one uppercase letter")
-        if not any(c.islower() for c in v):
-            errors.append("at least one lowercase letter")
-        if not any(c.isdigit() for c in v):
-            errors.append("at least one digit")
-        if not any(c in "!@#$%^&*()_+-=[]{}|;:',.<>?/`~" for c in v):
-            errors.append("at least one special character")
-        if errors:
-            raise ValueError("Password must contain: " + ", ".join(errors))
-        return v
+        return validate_password_complexity(v)

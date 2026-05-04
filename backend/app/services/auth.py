@@ -80,12 +80,15 @@ class AuthService:
     def _frontend_url(origin: str | None) -> str:
         """Return the frontend base URL to use in email links.
 
-        Prefer the Origin header from the request so that whichever frontend
-        (localhost, Netlify deploy-preview, stable Netlify URL) triggered the
-        action gets its own link.  Falls back to the configured default.
+        Validates the Origin header against BACKEND_CORS_ORIGINS to prevent
+        an attacker from injecting a malicious domain into email links.
+        Falls back to the configured FRONTEND_PUBLIC_URL.
         """
         if origin:
-            return origin.rstrip("/")
+            cleaned = origin.rstrip("/")
+            allowed = {u.rstrip("/") for u in settings.BACKEND_CORS_ORIGINS}
+            if cleaned in allowed:
+                return cleaned
         return settings.FRONTEND_PUBLIC_URL.rstrip("/")
 
     # ---------- Registration ----------

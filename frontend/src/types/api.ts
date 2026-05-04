@@ -39,6 +39,7 @@ export interface Issue {
   assignee_name: string | null;
   created_by: string;
   creator_name: string | null;
+  project_id: number | null;
   created_at: string;
   updated_at: string;
   tags: Tag[];
@@ -69,6 +70,7 @@ export interface IssueFilters {
   priority?: IssuePriority;
   assignee?: string;
   q?: string;
+  tag?: string;
   offset?: number;
   limit?: number;
   sort_by?: string;

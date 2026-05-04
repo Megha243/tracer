@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { useIssue, useUpdateIssue, useUsers } from "../hooks/useDataQueries";
+import { useProjectTags } from "../hooks/useProjectQueries";
 import type { IssuePriority, IssueStatus, IssueUpdateRequest } from "../types/api";
 import { extractErrorMessage, extractStatusTransitionError } from "../utils/errors";
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, priorityLabel, statusLabel } from "../utils/issueEnums";
 import Spinner from "../components/Spinner";
 import { useToast } from "../components/toast";
+import TagSelector from "../components/TagSelector";
 import TagInput from "../components/TagInput";
 
 type FieldErrors = Partial<Record<"title", string>>;
@@ -42,6 +44,8 @@ const EditIssue = () => {
   const { data: users = [] } = useUsers();
   const updateMut = useUpdateIssue();
   const { addToast } = useToast();
+  const projectId = issueData?.project_id ?? null;
+  const { data: projectTags = [] } = useProjectTags(projectId);
 
   const [baseline, setBaseline] = useState<FormState | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
@@ -50,6 +54,9 @@ const EditIssue = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+
+  // Reset form state when navigating to a different issue
+  useEffect(() => { setBaseline(null); setForm(null); setErrors({}); setFormError(null); setStatusError(null); setInfo(null); }, [issueId]);
 
   // Populate form once issue loads (only on first load, not on refetch)
   useEffect(() => {
@@ -199,11 +206,20 @@ const EditIssue = () => {
 
             <div className="field">
               <label className="field__label">Tags</label>
-              <TagInput
-                tags={form.tags}
-                onChange={(tags) => setForm((f) => f ? { ...f, tags } : f)}
-                disabled={updateMut.isPending}
-              />
+              {projectId != null ? (
+                <TagSelector
+                  availableTags={projectTags}
+                  selected={form.tags}
+                  onChange={(tags) => setForm((f) => f ? { ...f, tags } : f)}
+                  disabled={updateMut.isPending}
+                />
+              ) : (
+                <TagInput
+                  tags={form.tags}
+                  onChange={(tags) => setForm((f) => f ? { ...f, tags } : f)}
+                  disabled={updateMut.isPending}
+                />
+              )}
             </div>
 
             <div style={{ display: "flex", gap: 8, marginTop: 4 }}>

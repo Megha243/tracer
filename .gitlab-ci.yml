@@ -115,7 +115,6 @@ backend-migrate:
   script:
     - cd backend
     - pip install -r requirements.txt
-    - alembic stamp head
     - alembic upgrade head
   environment:
     name: backend-$CI_COMMIT_REF_SLUG

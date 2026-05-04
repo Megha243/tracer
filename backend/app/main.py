@@ -69,7 +69,7 @@ if settings.BACKEND_CORS_ORIGINS:
 # ProxyHeadersMiddleware — trusts X-Forwarded-For / X-Forwarded-Proto from
 # the reverse proxy so request.client.host reflects the real client IP.
 # Must be outermost (added last) so rate limiting and logging see the real IP.
-app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=["*"])
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=settings.TRUSTED_PROXY_IPS)
 
 # ---------------------------------------------------------------------------
 # Global exception handlers

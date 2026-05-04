@@ -78,7 +78,7 @@ const Dashboard = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMode, setDrawerMode] = useState<"create" | "edit">("create");
   const [editingIssue, setEditingIssue] = useState<Issue | null>(null);
-  const [viewingIssue, setViewingIssue] = useState<Issue | null>(null);
+  const [viewingIssueId, setViewingIssueId] = useState<number | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const dragItemId = useRef<number | null>(null);
   const [dragOverCol, setDragOverCol] = useState<Issue["status"] | null>(null);
@@ -98,6 +98,9 @@ const Dashboard = () => {
 
   const { data: issues = [], isLoading: issuesLoading } = useProjectIssues(activeId);
 
+  // Derive viewingIssue from live data so it stays fresh after mutations
+  const viewingIssue = viewingIssueId != null ? issues.find((i) => i.id === viewingIssueId) ?? null : null;
+
   const createMut = useCreateProjectIssue(activeId);
   const updateMut = useUpdateProjectIssueOptimistic(activeId);
   const deleteMut = useDeleteProjectIssue(activeId);
@@ -116,15 +119,23 @@ const Dashboard = () => {
   }, [updateMut, addToast]);
 
   const handleCreateIssue = async (data: IssueCreateRequest) => {
-    await createMut.mutateAsync(data);
-    setDrawerOpen(false);
-    addToast("success", "Issue created.");
+    try {
+      await createMut.mutateAsync(data);
+      setDrawerOpen(false);
+      addToast("success", "Issue created.");
+    } catch (err: unknown) {
+      addToast("error", (err instanceof Error ? err.message : null) || "Failed to create issue.");
+    }
   };
 
   const handleUpdateIssue = async (issueId: number, data: IssueUpdateRequest) => {
-    await updateMut.mutateAsync({ issueId, data });
-    setDrawerOpen(false); setEditingIssue(null);
-    addToast("success", "Issue updated.");
+    try {
+      await updateMut.mutateAsync({ issueId, data });
+      setDrawerOpen(false); setEditingIssue(null);
+      addToast("success", "Issue updated.");
+    } catch (err: unknown) {
+      addToast("error", (err instanceof Error ? err.message : null) || "Failed to update issue.");
+    }
   };
 
   const handleDeleteIssue = (issueId: number) => {
@@ -134,14 +145,15 @@ const Dashboard = () => {
   const confirmDelete = () => {
     if (confirmDeleteId == null) return;
     deleteMut.mutate(confirmDeleteId, { onSuccess: () => addToast("success", "Issue deleted.") });
-    setViewingIssue(null);
+    setViewingIssueId(null);
     setConfirmDeleteId(null);
   };
 
-  const openCreateDrawer = () => { setViewingIssue(null); setEditingIssue(null); setDrawerMode("create"); setDrawerOpen(true); };
-  const openEditDrawer = (issue: Issue) => { setViewingIssue(null); setEditingIssue(issue); setDrawerMode("edit"); setDrawerOpen(true); };
+  const openCreateDrawer = () => { setViewingIssueId(null); setEditingIssue(null); setDrawerMode("create"); setDrawerOpen(true); };
+  const openEditDrawer = (issue: Issue) => { setViewingIssueId(null); setEditingIssue(issue); setDrawerMode("edit"); setDrawerOpen(true); };
 
-  const onDragStart = (id: number) => { dragItemId.current = id; };
+  const onViewIssue = useCallback((issue: Issue) => { setViewingIssueId(issue.id); }, []);
+  const onDragStart = useCallback((id: number) => { dragItemId.current = id; }, []);
   const onDragOver = (e: React.DragEvent, col: Issue["status"]) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setDragOverCol(col); };
   const onDragLeave = () => { setDragOverCol(null); };
   const onDrop = (col: Issue["status"]) => {
@@ -151,13 +163,15 @@ const Dashboard = () => {
     if (!issue || issue.status === col) return;
     handleStatusChange(id, col);
   };
-  const onDragEnd = () => { dragItemId.current = null; setDragOverCol(null); };
+  const onDragEnd = useCallback(() => { dragItemId.current = null; setDragOverCol(null); }, []);
 
   const allCols: { key: Issue["status"]; label: string }[] = [
     { key: "open", label: "To Do" }, { key: "in_progress", label: "Ongoing" }, { key: "closed", label: "Done" },
   ];
-  const boardColumns = statusTab === "all" ? allCols : allCols.filter((c) => c.key === statusTab);
-  const grouped = useMemo(() => boardColumns.map((col) => ({ ...col, items: issues.filter((i) => i.status === col.key) })), [boardColumns, issues]);
+  const grouped = useMemo(() => {
+    const cols = statusTab === "all" ? allCols : allCols.filter((c) => c.key === statusTab);
+    return cols.map((col) => ({ ...col, items: issues.filter((i) => i.status === col.key) }));
+  }, [statusTab, issues]);
 
   return (
     <div className="home">
@@ -182,7 +196,7 @@ const Dashboard = () => {
             {!loading && sortedProjects.length === 0 && <p className="home__muted">No projects yet.</p>}
             {sortedProjects.map((p) => (
               <div key={p.id} className={`home__project-item${activeId === p.id ? " home__project-item--active" : ""}`}>
-                <button type="button" className="home__project-item-label" onClick={() => { setSelectedId(p.id); setViewingIssue(null); }}>
+                <button type="button" className="home__project-item-label" onClick={() => { setSelectedId(p.id); setViewingIssueId(null); }}>
                   {p.title}
                 </button>
                 <button
@@ -215,7 +229,7 @@ const Dashboard = () => {
             </div>
           ) : viewingIssue ? (
             <div>
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setViewingIssue(null)} style={{ marginBottom: 12 }}>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setViewingIssueId(null)} style={{ marginBottom: 12 }}>
                 ← Back to board
               </button>
               <div className="home__issue-detail-card">
@@ -278,7 +292,7 @@ const Dashboard = () => {
                           width="100%"
                           itemCount={col.items.length}
                           itemSize={CARD_HEIGHT}
-                          itemData={{ items: col.items, onView: setViewingIssue, onDragStart, onDragEnd, onStatusChange: handleStatusChange }}
+                          itemData={{ items: col.items, onView: onViewIssue, onDragStart, onDragEnd, onStatusChange: handleStatusChange }}
                         >
                           {CardRow}
                         </List>
@@ -290,12 +304,12 @@ const Dashboard = () => {
                             draggable
                             onDragStart={() => onDragStart(issue.id)}
                             onDragEnd={onDragEnd}
-                            onClick={() => setViewingIssue(issue)}
+                            onClick={() => setViewingIssueId(issue.id)}
                             role="button"
                             tabIndex={0}
                             aria-label={`${issue.title} — ${issue.status}. Use left/right arrows to move between columns.`}
                             onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setViewingIssue(issue); }
+                              if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setViewingIssueId(issue.id); }
                               if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
                                 const next = getAdjacentColumn(issue.status, e.key === "ArrowLeft" ? "left" : "right");
                                 if (next) { e.preventDefault(); handleStatusChange(issue.id, next); }
@@ -329,6 +343,7 @@ const Dashboard = () => {
       {drawerOpen && selectedProject && (
         <IssueDrawer
           issue={drawerMode === "edit" ? editingIssue : null}
+          projectId={selectedProject.id}
           members={selectedProject.members}
           onClose={() => { setDrawerOpen(false); setEditingIssue(null); }}
           onSubmit={async (data) => {

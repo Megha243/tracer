@@ -26,9 +26,12 @@ class InvitationService:
 
     @staticmethod
     def _frontend_url(origin: str | None) -> str:
-        """Use the Origin header so the link matches the requesting frontend."""
+        """Validate Origin against allowed CORS origins to prevent link injection."""
         if origin:
-            return origin.rstrip("/")
+            cleaned = origin.rstrip("/")
+            allowed = {u.rstrip("/") for u in settings.BACKEND_CORS_ORIGINS}
+            if cleaned in allowed:
+                return cleaned
         return settings.FRONTEND_PUBLIC_URL.rstrip("/")
 
     async def invite_member(

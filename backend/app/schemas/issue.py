@@ -1,5 +1,4 @@
 from datetime import datetime
-from enum import Enum
 from typing import Any
 from uuid import UUID
 
@@ -9,14 +8,6 @@ from sqlalchemy import inspect as sa_inspect
 from app.models.issue import IssuePriority, IssueStatus
 from app.schemas.comment import CommentBrief
 from app.schemas.tag import TagRead
-
-
-class _Unset(Enum):
-    """Sentinel to distinguish 'field not provided' from 'set to None'."""
-    UNSET = "UNSET"
-
-
-UNSET = _Unset.UNSET
 
 
 class IssueBase(BaseModel):
@@ -39,10 +30,10 @@ class IssueCreate(BaseModel):
 
 class IssueUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
-    description: str | None | _Unset = UNSET
+    description: str | None = None
     status: IssueStatus | None = None
     priority: IssuePriority | None = None
-    assignee_id: UUID | None | _Unset = UNSET
+    assignee_id: UUID | None = None
     tags: list[str] | None = None
 
 
