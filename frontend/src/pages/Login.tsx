@@ -4,12 +4,14 @@ import * as authApi from "../api/auth";
 import { extractErrorMessage } from "../utils/errors";
 import { useAuth } from "../auth/useAuth";
 import { EMAIL_RE } from "../utils/validation";
+import { useToast } from "../components/toast";
 
 type FieldErrors = Partial<Record<"email" | "password", string>>;
 
 const Login = () => {
   const navigate = useNavigate();
   const { refresh, state } = useAuth();
+  const { addToast } = useToast();
 
   useEffect(() => {
     if (state.status === "authenticated") navigate("/", { replace: true });
@@ -42,6 +44,7 @@ const Login = () => {
     try {
       await authApi.login({ email: email.trim(), password });
       await refresh();
+      addToast("success", "Welcome back!");
       navigate("/", { replace: true });
     } catch (error) {
       setFormError(extractErrorMessage(error, "Invalid email or password."));

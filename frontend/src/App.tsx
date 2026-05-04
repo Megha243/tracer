@@ -5,6 +5,7 @@ import { AuthProvider } from "./auth/AuthProvider";
 import { useAuthInit } from "./auth/useAuthInit";
 import { useAuth } from "./auth/useAuth";
 import { useTheme } from "./theme/useTheme";
+import { ToastProvider } from "./components/toast";
 
 function Shell() {
   const { state } = useAuth();
@@ -33,7 +34,9 @@ function Bootstrap() {
 function App() {
   return (
     <AuthProvider>
-      <Bootstrap />
+      <ToastProvider>
+        <Bootstrap />
+      </ToastProvider>
     </AuthProvider>
   );
 }

@@ -5,6 +5,7 @@ import { useCreateIssue, useUsers } from "../hooks/useDataQueries";
 import type { IssueCreateRequest, IssuePriority, IssueStatus } from "../types/api";
 import { extractErrorMessage } from "../utils/errors";
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, priorityLabel, statusLabel } from "../utils/issueEnums";
+import { useToast } from "../components/toast";
 
 type FieldErrors = Partial<Record<"title", string>>;
 
@@ -19,6 +20,7 @@ const CreateIssue = () => {
 
   const { data: users = [] } = useUsers();
   const createMut = useCreateIssue();
+  const { addToast } = useToast();
 
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -53,6 +55,7 @@ const CreateIssue = () => {
 
     try {
       const created = await createMut.mutateAsync(payload);
+      addToast("success", "Issue created.");
       navigate(`/issues/${created.id}`, { replace: true });
     } catch (err) { setFormError(extractErrorMessage(err, "Could not create issue.")); }
   };

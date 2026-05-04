@@ -4,6 +4,7 @@ import { useAuth } from "../../auth/useAuth";
 import { useComments, useCreateComment, useUpdateComment, useDeleteComment } from "../../hooks/useDataQueries";
 import { CommentSkeleton } from "../Skeleton";
 import ConfirmDialog from "../ConfirmDialog";
+import { useToast } from "../toast";
 
 type CommentNode = Comment & { replies: CommentNode[] };
 type Props = { issueId: number; projectOwnerId?: string | null };
@@ -45,6 +46,7 @@ const CommentItem = memo(({ comment, depth, issueId, currentUserId, projectOwner
   const [body, setBody] = useState("");
   const [editBody, setEditBody] = useState(comment.body);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const { addToast } = useToast();
 
   const createMut = useCreateComment(issueId);
   const updateMut = useUpdateComment(issueId);
@@ -57,16 +59,18 @@ const CommentItem = memo(({ comment, depth, issueId, currentUserId, projectOwner
     if (!body.trim()) return;
     await createMut.mutateAsync({ body: body.trim(), parent_id: comment.id });
     setBody(""); setReplying(false);
+    addToast("success", "Reply posted.");
   };
 
   const handleEdit = async () => {
     if (!editBody.trim()) return;
     await updateMut.mutateAsync({ commentId: comment.id, data: { body: editBody.trim() } });
     setEditing(false);
+    addToast("success", "Comment updated.");
   };
 
   const handleDelete = () => {
-    deleteMut.mutate(comment.id);
+    deleteMut.mutate(comment.id, { onSuccess: () => addToast("success", "Comment deleted.") });
     setConfirmDeleteOpen(false);
   };
 

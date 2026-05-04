@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Project } from "../../types/project";
 import ConfirmDialog from "../ConfirmDialog";
+import { useToast } from "../toast";
 
 type Props = {
   project: Project;
@@ -14,6 +15,7 @@ const ProjectSettings = ({ project, onUpdateProject, onDeleteProject }: Props) =
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const { addToast } = useToast();
 
   const handleSave = async () => {
     if (!title.trim()) { setError("Title is required."); return; }
@@ -21,6 +23,7 @@ const ProjectSettings = ({ project, onUpdateProject, onDeleteProject }: Props) =
     setError(null);
     try {
       await onUpdateProject({ title: title.trim(), description: description.trim() || null });
+      addToast("success", "Project settings saved.");
     } catch {
       setError("Failed to update project.");
     } finally {

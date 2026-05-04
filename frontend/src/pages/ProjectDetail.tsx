@@ -24,6 +24,7 @@ import ProjectSettings from "../components/projects/ProjectSettings";
 import IssueDrawer from "../components/projects/IssueDrawer";
 import IssueComments from "../components/projects/IssueComments";
 import ConfirmDialog from "../components/ConfirmDialog";
+import { useToast } from "../components/toast";
 
 type Tab = "board" | "list" | "details" | "members" | "settings";
 
@@ -59,17 +60,20 @@ const ProjectDetail = () => {
   const deleteMut = useDeleteProjectIssue(projectId);
   const updateProjectMut = useUpdateProject(projectId ?? 0);
   const deleteProjectMut = useDeleteProject(projectId ?? 0);
+  const { addToast } = useToast();
 
   const handleCreateIssue = async (data: IssueCreateRequest) => {
     if (projectId == null) return;
     await createMut.mutateAsync(data);
     setDrawerOpen(false);
+    addToast("success", "Issue created.");
   };
 
   const handleUpdateIssue = async (issueId: number, data: IssueUpdateRequest) => {
     await updateMut.mutateAsync({ issueId, data });
     setDrawerOpen(false);
     setEditingIssue(null);
+    addToast("success", "Issue updated.");
   };
 
   const handleDeleteIssue = (issueId: number) => {
@@ -78,7 +82,7 @@ const ProjectDetail = () => {
 
   const confirmDeleteIssue = () => {
     if (confirmDeleteIssueId == null) return;
-    deleteMut.mutate(confirmDeleteIssueId);
+    deleteMut.mutate(confirmDeleteIssueId, { onSuccess: () => addToast("success", "Issue deleted.") });
     setViewingIssue(null);
     setConfirmDeleteIssueId(null);
   };
@@ -89,9 +93,12 @@ const ProjectDetail = () => {
     setStatusError(null);
     updateMut.mutate(
       { issueId, data: { status: newStatus } },
-      { onError: (err: Error) => { setStatusError(err.message || "Failed to update issue status."); } },
+      {
+        onSuccess: () => addToast("success", "Issue status updated."),
+        onError: (err: Error) => { setStatusError(err.message || "Failed to update issue status."); addToast("error", "Failed to update status."); },
+      },
     );
-  }, [updateMut]);
+  }, [updateMut, addToast]);
 
   const openCreateDrawer = () => { setViewingIssue(null); setEditingIssue(null); setDrawerOpen(true); };
   const openEditDrawer = (issue: Issue) => { setViewingIssue(null); setEditingIssue(issue); setDrawerOpen(true); };
@@ -103,6 +110,7 @@ const ProjectDetail = () => {
 
   const handleDeleteProject = async () => {
     await deleteProjectMut.mutateAsync();
+    addToast("success", "Project deleted.");
     navigate("/projects", { replace: true });
   };
 
@@ -112,8 +120,13 @@ const ProjectDetail = () => {
 
   const confirmRemoveMember = async () => {
     if (projectId == null || confirmRemoveMemberId == null) return;
-    await removeProjectMember(projectId, confirmRemoveMemberId);
-    qc.invalidateQueries({ queryKey: queryKeys.projects.detail(projectId) });
+    try {
+      await removeProjectMember(projectId, confirmRemoveMemberId);
+      qc.invalidateQueries({ queryKey: queryKeys.projects.detail(projectId) });
+      addToast("success", "Member removed.");
+    } catch {
+      addToast("error", "Failed to remove member.");
+    }
     setConfirmRemoveMemberId(null);
   };
 

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { createProject } from "../api/projects";
+import { useToast } from "../components/toast";
 
 const CreateProject = () => {
   const navigate = useNavigate();
@@ -9,6 +10,7 @@ const CreateProject = () => {
   const [emails, setEmails] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const { addToast } = useToast();
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -21,6 +23,7 @@ const CreateProject = () => {
         description: description.trim() || undefined,
         member_emails: memberEmails.length > 0 ? memberEmails : undefined,
       });
+      addToast("success", "Project created.");
       navigate(`/projects/${project.id}`);
     } catch {
       setError("Failed to create project.");
