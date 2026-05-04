@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { acceptInvitation } from "../api/projects";
+import Spinner from "../components/Spinner";
 
 const AcceptInvitation = () => {
   const [searchParams] = useSearchParams();
@@ -39,7 +40,7 @@ const AcceptInvitation = () => {
             <h2 className="auth__title">Accepting Invitation...</h2>
             <p className="auth__subtitle">Please wait.</p>
             <div style={{ display: "flex", justifyContent: "center", marginTop: 16 }}>
-              <span className="auth__spinner" style={{ width: 24, height: 24, borderWidth: 3, borderColor: "var(--c-border-strong)", borderTopColor: "var(--c-primary)" }} />
+              <Spinner size={24} />
             </div>
           </>
         )}

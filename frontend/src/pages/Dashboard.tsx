@@ -6,6 +6,8 @@ import { useProjects, useProjectIssues, useCreateProjectIssue, useUpdateProjectI
 import type { Issue, IssueCreateRequest, IssueUpdateRequest } from "../types/api";
 import IssueDrawer from "../components/projects/IssueDrawer";
 import IssueComments from "../components/projects/IssueComments";
+import { ProjectSidebarSkeleton, BoardSkeleton } from "../components/Skeleton";
+import ConfirmDialog from "../components/ConfirmDialog";
 
 type StatusTab = "all" | "open" | "in_progress" | "closed";
 const STATUS_TABS: { key: StatusTab; label: string }[] = [
@@ -46,6 +48,7 @@ const Dashboard = () => {
   const [drawerMode, setDrawerMode] = useState<"create" | "edit">("create");
   const [editingIssue, setEditingIssue] = useState<Issue | null>(null);
   const [viewingIssue, setViewingIssue] = useState<Issue | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const dragItemId = useRef<number | null>(null);
   const [dragOverCol, setDragOverCol] = useState<Issue["status"] | null>(null);
 
@@ -83,8 +86,14 @@ const Dashboard = () => {
   };
 
   const handleDeleteIssue = (issueId: number) => {
-    deleteMut.mutate(issueId);
+    setConfirmDeleteId(issueId);
+  };
+
+  const confirmDelete = () => {
+    if (confirmDeleteId == null) return;
+    deleteMut.mutate(confirmDeleteId);
     setViewingIssue(null);
+    setConfirmDeleteId(null);
   };
 
   const openCreateDrawer = () => { setViewingIssue(null); setEditingIssue(null); setDrawerMode("create"); setDrawerOpen(true); };
@@ -126,7 +135,7 @@ const Dashboard = () => {
           </div>
 
           <div className="home__project-list">
-            {loading && <p className="home__muted">Loading...</p>}
+            {loading && <ProjectSidebarSkeleton />}
             {!loading && sortedProjects.length === 0 && <p className="home__muted">No projects yet.</p>}
             {sortedProjects.map((p) => (
               <div key={p.id} className={`home__project-item${activeId === p.id ? " home__project-item--active" : ""}`}>
@@ -201,7 +210,7 @@ const Dashboard = () => {
               </div>
 
               {issuesLoading ? (
-                <p className="home__muted">Loading issues...</p>
+                <BoardSkeleton />
               ) : (
                 <div className={`board${grouped.length === 1 ? " board--single" : ""}`}>
                   {grouped.map((col) => (
@@ -259,6 +268,16 @@ const Dashboard = () => {
           onDelete={drawerMode === "edit" && editingIssue ? () => handleDeleteIssue(editingIssue.id) : undefined}
         />
       )}
+
+      <ConfirmDialog
+        open={confirmDeleteId != null}
+        title="Delete Issue"
+        message="Are you sure you want to delete this issue? This action cannot be undone."
+        confirmLabel="Delete"
+        variant="danger"
+        onConfirm={confirmDelete}
+        onCancel={() => setConfirmDeleteId(null)}
+      />
     </div>
   );
 };

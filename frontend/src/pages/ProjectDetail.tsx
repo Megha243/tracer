@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { Link, useParams } from "react-router-dom";
+import Spinner from "../components/Spinner";
 
 import {
   useProject,
@@ -22,6 +23,7 @@ import ProjectMembers from "../components/projects/ProjectMembers";
 import ProjectSettings from "../components/projects/ProjectSettings";
 import IssueDrawer from "../components/projects/IssueDrawer";
 import IssueComments from "../components/projects/IssueComments";
+import ConfirmDialog from "../components/ConfirmDialog";
 
 type Tab = "board" | "list" | "details" | "members" | "settings";
 
@@ -48,6 +50,8 @@ const ProjectDetail = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingIssue, setEditingIssue] = useState<Issue | null>(null);
   const [viewingIssue, setViewingIssue] = useState<Issue | null>(null);
+  const [confirmDeleteIssueId, setConfirmDeleteIssueId] = useState<number | null>(null);
+  const [confirmRemoveMemberId, setConfirmRemoveMemberId] = useState<string | null>(null);
 
   const createMut = useCreateProjectIssue(projectId);
   const updateMut = useUpdateProjectIssueOptimistic(projectId);
@@ -68,8 +72,14 @@ const ProjectDetail = () => {
   };
 
   const handleDeleteIssue = (issueId: number) => {
-    deleteMut.mutate(issueId);
+    setConfirmDeleteIssueId(issueId);
+  };
+
+  const confirmDeleteIssue = () => {
+    if (confirmDeleteIssueId == null) return;
+    deleteMut.mutate(confirmDeleteIssueId);
     setViewingIssue(null);
+    setConfirmDeleteIssueId(null);
   };
 
   const handleStatusChange = useCallback(async (issueId: number, newStatus: Issue["status"]) => {
@@ -90,9 +100,14 @@ const ProjectDetail = () => {
   };
 
   const handleRemoveMember = async (memberId: string) => {
-    if (projectId == null) return;
-    await removeProjectMember(projectId, memberId);
+    setConfirmRemoveMemberId(memberId);
+  };
+
+  const confirmRemoveMember = async () => {
+    if (projectId == null || confirmRemoveMemberId == null) return;
+    await removeProjectMember(projectId, confirmRemoveMemberId);
     qc.invalidateQueries({ queryKey: queryKeys.projects.detail(projectId) });
+    setConfirmRemoveMemberId(null);
   };
 
   const isOwner = project != null && project.created_by === currentUserId;
@@ -100,10 +115,7 @@ const ProjectDetail = () => {
   if (loading) {
     return (
       <div className="page">
-        <div className="empty">
-          <span className="auth__spinner" style={{ width: 20, height: 20, borderWidth: 2, borderColor: "var(--c-border-strong)", borderTopColor: "var(--c-primary)" }} />
-          <p style={{ fontSize: 13, color: "var(--c-text-muted)" }}>Loading project...</p>
-        </div>
+        <Spinner label="Loading project..." />
       </div>
     );
   }
@@ -291,6 +303,26 @@ const ProjectDetail = () => {
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={confirmDeleteIssueId != null}
+        title="Delete Issue"
+        message="Are you sure you want to delete this issue? This action cannot be undone."
+        confirmLabel="Delete"
+        variant="danger"
+        onConfirm={confirmDeleteIssue}
+        onCancel={() => setConfirmDeleteIssueId(null)}
+      />
+
+      <ConfirmDialog
+        open={confirmRemoveMemberId != null}
+        title="Remove Member"
+        message="Are you sure you want to remove this member from the project?"
+        confirmLabel="Remove"
+        variant="danger"
+        onConfirm={confirmRemoveMember}
+        onCancel={() => setConfirmRemoveMemberId(null)}
+      />
     </div>
   );
 };

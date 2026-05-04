@@ -21,11 +21,7 @@ const CreateIssue = lazy(() => import("../pages/CreateIssue"));
 const EditIssue = lazy(() => import("../pages/EditIssue"));
 const NotFound = lazy(() => import("../pages/NotFound"));
 
-const PageSpinner = () => (
-  <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", minHeight: 200 }}>
-    <span className="auth__spinner" style={{ width: 24, height: 24, borderWidth: 2, borderColor: "var(--c-border-strong)", borderTopColor: "var(--c-primary)" }} />
-  </div>
-);
+import { PageSpinner } from "../components/Spinner";
 
 const AppRoutes = () => {
   return (

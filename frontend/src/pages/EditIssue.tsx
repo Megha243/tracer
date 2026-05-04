@@ -5,6 +5,7 @@ import { useIssue, useUpdateIssue, useUsers } from "../hooks/useDataQueries";
 import type { IssuePriority, IssueStatus, IssueUpdateRequest } from "../types/api";
 import { extractErrorMessage, extractStatusTransitionError } from "../utils/errors";
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, priorityLabel, statusLabel } from "../utils/issueEnums";
+import Spinner from "../components/Spinner";
 
 type FieldErrors = Partial<Record<"title", string>>;
 
@@ -104,7 +105,7 @@ const EditIssue = () => {
   }
 
   if (loading) {
-    return <div className="page"><p style={{ fontSize: 13, color: "var(--c-text-muted)" }}>Loading...</p></div>;
+    return <div className="page"><Spinner label="Loading issue..." /></div>;
   }
 
   if (loadError || !form) {
