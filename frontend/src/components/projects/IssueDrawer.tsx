@@ -2,12 +2,13 @@ import { useState, useEffect, useRef } from "react";
 import type { Issue, IssueStatus, IssuePriority } from "../../types/api";
 import type { ProjectMember } from "../../types/project";
 import { extractErrorMessage } from "../../utils/errors";
+import TagInput from "../TagInput";
 
 type Props = {
   issue: Issue | null;
   members: ProjectMember[];
   onClose: () => void;
-  onSubmit: (data: { title?: string; description?: string; status?: IssueStatus; priority?: IssuePriority; assignee_id?: string }) => Promise<void>;
+  onSubmit: (data: { title?: string; description?: string; status?: IssueStatus; priority?: IssuePriority; assignee_id?: string; tags?: string[] }) => Promise<void>;
   onDelete?: () => void;
 };
 
@@ -17,6 +18,7 @@ const IssueDrawer = ({ issue, members, onClose, onSubmit, onDelete }: Props) => 
   const [status, setStatus] = useState<IssueStatus>(issue?.status ?? "open");
   const [priority, setPriority] = useState<IssuePriority>(issue?.priority ?? "medium");
   const [assigneeId, setAssigneeId] = useState(issue?.assignee_id ?? "");
+  const [tags, setTags] = useState<string[]>(issue?.tags?.map((t) => t.name) ?? []);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
@@ -28,6 +30,7 @@ const IssueDrawer = ({ issue, members, onClose, onSubmit, onDelete }: Props) => 
     setStatus(issue?.status ?? "open");
     setPriority(issue?.priority ?? "medium");
     setAssigneeId(issue?.assignee_id ?? "");
+    setTags(issue?.tags?.map((t) => t.name) ?? []);
     setError(null);
   }, [issue]);
 
@@ -43,7 +46,7 @@ const IssueDrawer = ({ issue, members, onClose, onSubmit, onDelete }: Props) => 
     if (!issue && !assigneeId) { setError("Assignee is required."); return; }
     setSubmitting(true); setError(null);
     try {
-      await onSubmit({ title: title.trim(), description: description.trim() || undefined, status, priority, assignee_id: assigneeId || undefined });
+      await onSubmit({ title: title.trim(), description: description.trim() || undefined, status, priority, assignee_id: assigneeId || undefined, tags: tags.length > 0 ? tags : undefined });
     } catch (err) { setError(extractErrorMessage(err, "Failed to save issue.")); }
     finally { setSubmitting(false); }
   };
@@ -96,6 +99,11 @@ const IssueDrawer = ({ issue, members, onClose, onSubmit, onDelete }: Props) => 
               <option value="">Unassigned</option>
               {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.username ?? m.user_id}</option>)}
             </select>
+          </div>
+
+          <div className="field">
+            <label className="field__label">Tags</label>
+            <TagInput tags={tags} onChange={setTags} disabled={submitting} />
           </div>
         </div>
 

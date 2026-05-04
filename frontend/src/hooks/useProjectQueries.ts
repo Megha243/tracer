@@ -131,9 +131,15 @@ export function useUpdateProjectIssueOptimistic(projectId: number | null) {
       await qc.cancelQueries({ queryKey: key });
       const previous = qc.getQueryData<Issue[]>(key);
       if (previous) {
-        qc.setQueryData<Issue[]>(key, previous.map((i) =>
-          i.id === issueId ? { ...i, ...data } : i
-        ));
+        qc.setQueryData<Issue[]>(key, previous.map((i) => {
+          if (i.id !== issueId) return i;
+          const { tags: tagNames, ...rest } = data;
+          const merged = { ...i, ...rest } as Issue;
+          if (tagNames !== undefined) {
+            merged.tags = tagNames.map((name, idx) => ({ id: -(idx + 1), name, issue_id: issueId }));
+          }
+          return merged;
+        }));
       }
       return { previous };
     },

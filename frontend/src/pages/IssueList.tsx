@@ -140,6 +140,11 @@ const IssueList = () => {
                   </div>
                   <div style={{ fontWeight: 500, fontSize: 14, color: "var(--c-text-strong)", marginBottom: 2 }}>{issue.title}</div>
                   <p style={{ fontSize: 12, color: "var(--c-text-muted)", lineHeight: 1.4 }}>{describeIssue(issue.description)}</p>
+                  {issue.tags.length > 0 && (
+                    <div className="tag-list" style={{ marginTop: 4 }}>
+                      {issue.tags.map((t) => <span key={t.id} className="tag-chip">{t.name}</span>)}
+                    </div>
+                  )}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, fontSize: 11, color: "var(--c-text-muted)", flexShrink: 0 }}>
                   <span>{formatDate(issue.updated_at)}</span>
