@@ -37,6 +37,7 @@ class ProjectRead(BaseModel):
     updated_at: datetime
     members: list[ProjectMemberRead] = Field(default_factory=list)
     issue_count: int = 0
+    is_pinned: bool = False
 
 
 class AddMemberRequest(BaseModel):

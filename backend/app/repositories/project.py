@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.issue import Issue
-from app.models.project import Project, ProjectMember
+from app.models.project import PinnedProject, Project, ProjectMember
 
 
 class ProjectRepository:
@@ -103,3 +103,36 @@ class ProjectRepository:
         stmt = select(func.count()).select_from(Issue).where(Issue.project_id == project_id)
         result = await self.db.execute(stmt)
         return result.scalar() or 0
+
+    # ---- pinning ----
+
+    async def pin(self, *, user_id: UUID, project_id: int) -> None:
+        pin = PinnedProject(user_id=user_id, project_id=project_id)
+        self.db.add(pin)
+        await self.db.commit()
+
+    async def unpin(self, *, user_id: UUID, project_id: int) -> None:
+        stmt = select(PinnedProject).where(
+            PinnedProject.user_id == user_id,
+            PinnedProject.project_id == project_id,
+        )
+        result = await self.db.execute(stmt)
+        pin = result.scalar_one_or_none()
+        if pin:
+            await self.db.delete(pin)
+            await self.db.commit()
+
+    async def is_pinned(self, *, user_id: UUID, project_id: int) -> bool:
+        stmt = select(PinnedProject).where(
+            PinnedProject.user_id == user_id,
+            PinnedProject.project_id == project_id,
+        )
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none() is not None
+
+    async def get_pinned_ids(self, *, user_id: UUID) -> set[int]:
+        stmt = select(PinnedProject.project_id).where(
+            PinnedProject.user_id == user_id
+        )
+        result = await self.db.execute(stmt)
+        return {row[0] for row in result.all()}

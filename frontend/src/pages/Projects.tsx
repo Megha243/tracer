@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useProjects } from "../hooks/useProjectQueries";
+import { useProjects, useTogglePin } from "../hooks/useProjectQueries";
 
 const PAGE_SIZE = 10;
 
@@ -10,13 +10,20 @@ const formatDate = (iso: string) =>
 const Projects = () => {
   const navigate = useNavigate();
   const { data: projects = [], isLoading: loading, error } = useProjects();
+  const togglePin = useTogglePin();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
-    if (!search.trim()) return projects;
-    const q = search.trim().toLowerCase();
-    return projects.filter((p) => p.title.toLowerCase().includes(q) || (p.description ?? "").toLowerCase().includes(q));
+    let list = projects;
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      list = list.filter((p) => p.title.toLowerCase().includes(q) || (p.description ?? "").toLowerCase().includes(q));
+    }
+    return [...list].sort((a, b) => {
+      if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
+      return b.id - a.id;
+    });
   }, [projects, search]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -59,6 +66,7 @@ const Projects = () => {
               <table className="table">
                 <thead>
                   <tr>
+                    <th style={{ width: 36 }}></th>
                     <th>Name</th>
                     <th>Members</th>
                     <th>Issues</th>
@@ -68,6 +76,19 @@ const Projects = () => {
                 <tbody>
                   {paged.map((p) => (
                     <tr key={p.id} onClick={() => navigate(`/projects/${p.id}`)}>
+                      <td style={{ textAlign: "center", padding: "0 4px" }}>
+                        <button
+                          type="button"
+                          className={`home__pin-btn${p.is_pinned ? " home__pin-btn--active" : ""}`}
+                          style={{ opacity: p.is_pinned ? 1 : undefined }}
+                          title={p.is_pinned ? "Unpin project" : "Pin project"}
+                          onClick={(e) => { e.stopPropagation(); togglePin.mutate({ projectId: p.id, pinned: p.is_pinned }); }}
+                        >
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill={p.is_pinned ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.27 5.82 22 7 14.14l-5-4.87 6.91-1.01L12 2z"/>
+                          </svg>
+                        </button>
+                      </td>
                       <td><span className="table-link">{p.title}</span></td>
                       <td>{p.members.length}</td>
                       <td>{p.issue_count}</td>

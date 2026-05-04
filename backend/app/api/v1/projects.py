@@ -131,3 +131,29 @@ async def remove_member(
     await ProjectService(db).remove_member(
         project_id=project_id, user_id=body.user_id, current_user=current_user
     )
+
+
+@router.post(
+    "/{project_id}/pin",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Pin a project",
+)
+async def pin_project(
+    project_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> None:
+    await ProjectService(db).pin(project_id=project_id, current_user=current_user)
+
+
+@router.delete(
+    "/{project_id}/pin",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Unpin a project",
+)
+async def unpin_project(
+    project_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> None:
+    await ProjectService(db).unpin(project_id=project_id, current_user=current_user)

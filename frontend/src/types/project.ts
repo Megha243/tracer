@@ -28,6 +28,7 @@ export interface Project {
   updated_at: string;
   members: ProjectMember[];
   issue_count: number;
+  is_pinned: boolean;
 }
 
 export interface ProjectCreateRequest {

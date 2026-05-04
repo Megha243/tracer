@@ -9,6 +9,8 @@ import {
   createProject,
   updateProject,
   deleteProject,
+  pinProject,
+  unpinProject,
 } from "../api/projects";
 import type { Project, ProjectCreateRequest, ProjectUpdateRequest } from "../types/project";
 import type { Issue, IssueCreateRequest, IssueUpdateRequest } from "../types/api";
@@ -65,6 +67,33 @@ export function useDeleteProject(projectId: number) {
   return useMutation({
     mutationFn: () => deleteProject(projectId),
     onSuccess: () => { qc.invalidateQueries({ queryKey: queryKeys.projects.all }); },
+  });
+}
+
+export function useTogglePin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ projectId, pinned }: { projectId: number; pinned: boolean }) =>
+      pinned ? unpinProject(projectId) : pinProject(projectId),
+    onMutate: async ({ projectId, pinned }) => {
+      const key = queryKeys.projects.all;
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<Project[]>(key);
+      if (previous) {
+        qc.setQueryData<Project[]>(key, previous.map((p) =>
+          p.id === projectId ? { ...p, is_pinned: !pinned } : p
+        ));
+      }
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previous) {
+        qc.setQueryData(queryKeys.projects.all, context.previous);
+      }
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.projects.all });
+    },
   });
 }
 
