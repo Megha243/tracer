@@ -1,4 +1,4 @@
-"""Project and ProjectMember ORM models."""
+"""Project, ProjectMember and PinnedProject ORM models."""
 
 from __future__ import annotations
 
@@ -36,6 +36,9 @@ class Project(Base, TimestampMixin):
     issues: Mapped[list[Issue]] = relationship(
         back_populates="project", cascade="all, delete-orphan",
     )
+    pins: Mapped[list[PinnedProject]] = relationship(
+        back_populates="project", cascade="all, delete-orphan"
+    )
 
 
 class ProjectMember(Base):
@@ -60,3 +63,26 @@ class ProjectMember(Base):
     # Relationships
     project: Mapped[Project] = relationship(back_populates="members")
     user: Mapped[User] = relationship(lazy="joined")
+
+
+class PinnedProject(Base):
+    """Per-user project pin."""
+
+    __tablename__ = "pinned_projects"
+    __table_args__ = (
+        UniqueConstraint("user_id", "project_id", name="uq_pinned_project"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(
+        GUID, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    pinned_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    # Relationships
+    project: Mapped[Project] = relationship(back_populates="pins")

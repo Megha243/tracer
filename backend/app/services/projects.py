@@ -39,11 +39,14 @@ class ProjectService:
 
         # Re-fetch with a fresh query to get full member list
         project = await self.repo.get_by_id(project.id)
-        return await self._to_read(project)
+        return await self._to_read(project, pinned_ids=set())
 
     async def get(self, *, project_id: int, current_user: User) -> dict:
         project = await self._get_and_authorize(project_id, current_user)
-        return await self._to_read(project)
+        is_pinned = await self.repo.is_pinned(
+            user_id=current_user.id, project_id=project_id
+        )
+        return await self._to_read(project, pinned_ids={project_id} if is_pinned else set())
 
     async def list(
         self, *, current_user: User, offset: int = 0, limit: int = 20
@@ -51,7 +54,11 @@ class ProjectService:
         projects = await self.repo.list_for_user(
             user_id=current_user.id, offset=offset, limit=limit
         )
-        return [await self._to_read(p) for p in projects]
+        pinned_ids = await self.repo.get_pinned_ids(user_id=current_user.id)
+        results = [await self._to_read(p, pinned_ids) for p in projects]
+        # Sort: pinned first, then by id desc (original order)
+        results.sort(key=lambda r: (not r["is_pinned"], -r["id"]))
+        return results
 
     async def update(
         self, *, project_id: int, data: ProjectUpdate, current_user: User
@@ -70,7 +77,10 @@ class ProjectService:
         if data.description is not None:
             project.description = data.description
         project = await self.repo.update(project=project)
-        return await self._to_read(project)
+        is_pinned = await self.repo.is_pinned(
+            user_id=current_user.id, project_id=project_id
+        )
+        return await self._to_read(project, pinned_ids={project_id} if is_pinned else set())
 
     async def delete(self, *, project_id: int, current_user: User) -> None:
         project = await self._get_and_authorize(project_id, current_user)
@@ -167,6 +177,18 @@ class ProjectService:
             )
         await self.repo.remove_member(project_id=project_id, user_id=user_id)
 
+    async def pin(self, *, project_id: int, current_user: User) -> None:
+        """Pin a project for the current user."""
+        await self._get_and_authorize(project_id, current_user)
+        if await self.repo.is_pinned(user_id=current_user.id, project_id=project_id):
+            return  # already pinned — idempotent
+        await self.repo.pin(user_id=current_user.id, project_id=project_id)
+
+    async def unpin(self, *, project_id: int, current_user: User) -> None:
+        """Unpin a project for the current user."""
+        await self._get_and_authorize(project_id, current_user)
+        await self.repo.unpin(user_id=current_user.id, project_id=project_id)
+
     # ---- helpers ----
 
     async def _get_and_authorize(self, project_id: int, current_user: User) -> Project:
@@ -191,7 +213,7 @@ class ProjectService:
             )
         return project
 
-    async def _to_read(self, project: Project) -> dict:
+    async def _to_read(self, project: Project, pinned_ids: set[int] | None = None) -> dict:
         # Ensure all scalar + relationship attributes are loaded (avoids
         # sync lazy-load MissingGreenlet errors after commit/expire).
         await self.db.refresh(project, attribute_names=[
@@ -232,4 +254,5 @@ class ProjectService:
             "updated_at": project.updated_at,
             "members": members,
             "issue_count": issue_count,
+            "is_pinned": project.id in (pinned_ids or set()),
         }

@@ -2,7 +2,7 @@ import { useState, useRef, useMemo, useCallback, memo } from "react";
 import { Link } from "react-router-dom";
 import { List } from "react-window";
 
-import { useProjects, useProjectIssues, useCreateProjectIssue, useUpdateProjectIssueOptimistic, useDeleteProjectIssue } from "../hooks/useProjectQueries";
+import { useProjects, useProjectIssues, useCreateProjectIssue, useUpdateProjectIssueOptimistic, useDeleteProjectIssue, useTogglePin } from "../hooks/useProjectQueries";
 import type { Issue, IssueCreateRequest, IssueUpdateRequest } from "../types/api";
 import IssueDrawer from "../components/projects/IssueDrawer";
 import IssueComments from "../components/projects/IssueComments";
@@ -39,6 +39,7 @@ const CardRow = memo(({ index, style, data }: { index: number; style: React.CSSP
 
 const Dashboard = () => {
   const { data: projects = [], isLoading: loading, error } = useProjects();
+  const togglePin = useTogglePin();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [statusTab, setStatusTab] = useState<StatusTab>("all");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -48,9 +49,18 @@ const Dashboard = () => {
   const dragItemId = useRef<number | null>(null);
   const [dragOverCol, setDragOverCol] = useState<Issue["status"] | null>(null);
 
+  // Sort: pinned first, then by id desc
+  const sortedProjects = useMemo(
+    () => [...projects].sort((a, b) => {
+      if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
+      return b.id - a.id;
+    }),
+    [projects],
+  );
+
   // Auto-select first project
-  const activeId = selectedId ?? (projects.length > 0 ? projects[0].id : null);
-  const selectedProject = projects.find((p) => p.id === activeId) ?? null;
+  const activeId = selectedId ?? (sortedProjects.length > 0 ? sortedProjects[0].id : null);
+  const selectedProject = sortedProjects.find((p) => p.id === activeId) ?? null;
 
   const { data: issues = [], isLoading: issuesLoading } = useProjectIssues(activeId);
 
@@ -117,11 +127,23 @@ const Dashboard = () => {
 
           <div className="home__project-list">
             {loading && <p className="home__muted">Loading...</p>}
-            {!loading && projects.length === 0 && <p className="home__muted">No projects yet.</p>}
-            {projects.map((p) => (
-              <button key={p.id} type="button" className={`home__project-item${activeId === p.id ? " home__project-item--active" : ""}`} onClick={() => { setSelectedId(p.id); setViewingIssue(null); }}>
-                {p.title}
-              </button>
+            {!loading && sortedProjects.length === 0 && <p className="home__muted">No projects yet.</p>}
+            {sortedProjects.map((p) => (
+              <div key={p.id} className={`home__project-item${activeId === p.id ? " home__project-item--active" : ""}`}>
+                <button type="button" className="home__project-item-label" onClick={() => { setSelectedId(p.id); setViewingIssue(null); }}>
+                  {p.title}
+                </button>
+                <button
+                  type="button"
+                  className={`home__pin-btn${p.is_pinned ? " home__pin-btn--active" : ""}`}
+                  title={p.is_pinned ? "Unpin project" : "Pin project"}
+                  onClick={(e) => { e.stopPropagation(); togglePin.mutate({ projectId: p.id, pinned: p.is_pinned }); }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill={p.is_pinned ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.27 5.82 22 7 14.14l-5-4.87 6.91-1.01L12 2z"/>
+                  </svg>
+                </button>
+              </div>
             ))}
           </div>
 

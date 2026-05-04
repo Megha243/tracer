@@ -45,6 +45,18 @@ export async function deleteProject(id: number): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Pin / Unpin
+// ---------------------------------------------------------------------------
+
+export async function pinProject(id: number): Promise<void> {
+  await api.post(`/projects/${id}/pin`);
+}
+
+export async function unpinProject(id: number): Promise<void> {
+  await api.delete(`/projects/${id}/pin`);
+}
+
+// ---------------------------------------------------------------------------
 // Project Issues (uses the global /issues endpoint with project_id filter)
 // ---------------------------------------------------------------------------
 
