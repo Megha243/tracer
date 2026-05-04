@@ -5,6 +5,8 @@ import { useIssue, useComments, useCreateComment, useDeleteIssue } from "../hook
 import type { Comment } from "../types/api";
 import { extractErrorMessage } from "../utils/errors";
 import { priorityLabel, statusLabel } from "../utils/issueEnums";
+import { IssueDetailSkeleton } from "../components/Skeleton";
+import ConfirmDialog from "../components/ConfirmDialog";
 
 const formatDateTime = (iso: string): string => {
   const d = new Date(iso);
@@ -26,6 +28,7 @@ const IssueDetail = () => {
   const [commentBody, setCommentBody] = useState("");
   const [commentError, setCommentError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const timelineItems = useMemo(() => {
     if (!issue) return [];
@@ -51,10 +54,9 @@ const IssueDetail = () => {
 
   const onDelete = async () => {
     if (!issue) return;
-    if (!window.confirm(`Delete issue "${issue.title}"? This cannot be undone.`)) return;
     setDeleting(true);
     try { await deleteIssueMut.mutateAsync(issue.id); navigate("/issues", { replace: true }); }
-    catch { setDeleting(false); }
+    catch { setDeleting(false); setConfirmOpen(false); }
   };
 
   if (invalidId) {
@@ -67,7 +69,7 @@ const IssueDetail = () => {
   }
 
   if (loading) {
-    return <div className="page"><p style={{ fontSize: 13, color: "var(--c-text-muted)" }}>Loading...</p></div>;
+    return <IssueDetailSkeleton />;
   }
 
   if (loadError || !issue) {
@@ -80,6 +82,7 @@ const IssueDetail = () => {
   }
 
   return (
+    <>
     <div className="page">
       {/* Header */}
       <div style={{ marginBottom: 20 }}>
@@ -95,7 +98,7 @@ const IssueDetail = () => {
           </div>
           <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
             <Link to={`/issues/${issue.id}/edit`} className="btn btn--secondary btn--sm">Edit</Link>
-            <button type="button" className="btn btn--danger btn--sm" onClick={() => void onDelete()} disabled={deleting}>
+            <button type="button" className="btn btn--danger btn--sm" onClick={() => setConfirmOpen(true)} disabled={deleting}>
               {deleting ? "Deleting..." : "Delete"}
             </button>
           </div>
@@ -180,6 +183,17 @@ const IssueDetail = () => {
         </aside>
       </div>
     </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Delete Issue"
+        message={`Are you sure you want to delete "${issue?.title}"? This action cannot be undone.`}
+        confirmLabel="Delete"
+        variant="danger"
+        onConfirm={onDelete}
+        onCancel={() => setConfirmOpen(false)}
+      />
+    </>
   );
 };
 

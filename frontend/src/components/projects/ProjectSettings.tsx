@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Project } from "../../types/project";
+import ConfirmDialog from "../ConfirmDialog";
 
 type Props = {
   project: Project;
@@ -12,6 +13,7 @@ const ProjectSettings = ({ project, onUpdateProject, onDeleteProject }: Props) =
   const [description, setDescription] = useState(project.description ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const handleSave = async () => {
     if (!title.trim()) { setError("Title is required."); return; }
@@ -27,8 +29,8 @@ const ProjectSettings = ({ project, onUpdateProject, onDeleteProject }: Props) =
   };
 
   const handleDelete = async () => {
-    if (!window.confirm(`Are you sure you want to delete "${project.title}"? This cannot be undone.`)) return;
     await onDeleteProject();
+    setConfirmOpen(false);
   };
 
   return (
@@ -58,8 +60,18 @@ const ProjectSettings = ({ project, onUpdateProject, onDeleteProject }: Props) =
       <div className="danger-zone" style={{ marginTop: 28 }}>
         <h3 style={{ margin: "0 0 6px", fontSize: 14, fontWeight: 600, color: "var(--c-danger)" }}>Danger Zone</h3>
         <p>Deleting a project removes all its issues and members. This action cannot be undone.</p>
-        <button type="button" className="btn btn--danger" onClick={() => void handleDelete()}>Delete Project</button>
+        <button type="button" className="btn btn--danger" onClick={() => setConfirmOpen(true)}>Delete Project</button>
       </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Delete Project"
+        message={`Are you sure you want to delete "${project.title}"? All issues and members will be removed. This cannot be undone.`}
+        confirmLabel="Delete Project"
+        variant="danger"
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </div>
   );
 };

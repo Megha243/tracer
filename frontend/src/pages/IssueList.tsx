@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useIssues } from "../hooks/useDataQueries";
+import { StatsSkeleton, IssueCardSkeleton } from "../components/Skeleton";
 import type { IssuePriority, IssueStatus } from "../types/api";
 import {
   ISSUE_PRIORITIES,
@@ -104,7 +105,12 @@ const IssueList = () => {
         </div>
       )}
 
-      {loading && !error && <p style={{ fontSize: 13, color: "var(--c-text-muted)", padding: "16px 0" }}>Loading...</p>}
+      {loading && !error && (
+        <>
+          <StatsSkeleton />
+          <IssueCardSkeleton count={5} />
+        </>
+      )}
 
       {!loading && !error && items.length === 0 && (
         <div className="empty">

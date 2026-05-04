@@ -2,6 +2,8 @@ import { useState, useMemo, memo } from "react";
 import type { Comment } from "../../types/api";
 import { useAuth } from "../../auth/useAuth";
 import { useComments, useCreateComment, useUpdateComment, useDeleteComment } from "../../hooks/useDataQueries";
+import { CommentSkeleton } from "../Skeleton";
+import ConfirmDialog from "../ConfirmDialog";
 
 type CommentNode = Comment & { replies: CommentNode[] };
 type Props = { issueId: number; projectOwnerId?: string | null };
@@ -42,6 +44,7 @@ const CommentItem = memo(({ comment, depth, issueId, currentUserId, projectOwner
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState("");
   const [editBody, setEditBody] = useState(comment.body);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const createMut = useCreateComment(issueId);
   const updateMut = useUpdateComment(issueId);
@@ -64,6 +67,7 @@ const CommentItem = memo(({ comment, depth, issueId, currentUserId, projectOwner
 
   const handleDelete = () => {
     deleteMut.mutate(comment.id);
+    setConfirmDeleteOpen(false);
   };
 
   return (
@@ -94,7 +98,7 @@ const CommentItem = memo(({ comment, depth, issueId, currentUserId, projectOwner
             {canModify && (
               <>
                 <button type="button" className="comment__action-btn" onClick={() => { setEditing(true); setEditBody(comment.body); }}>Edit</button>
-                <button type="button" className="comment__action-btn comment__action-btn--danger" disabled={busy} onClick={handleDelete}>Delete</button>
+                <button type="button" className="comment__action-btn comment__action-btn--danger" disabled={busy} onClick={() => setConfirmDeleteOpen(true)}>Delete</button>
               </>
             )}
           </div>
@@ -114,6 +118,16 @@ const CommentItem = memo(({ comment, depth, issueId, currentUserId, projectOwner
       {comment.replies.map((child) => (
         <CommentItem key={child.id} comment={child} depth={depth + 1} issueId={issueId} currentUserId={currentUserId} projectOwnerId={projectOwnerId} />
       ))}
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title="Delete Comment"
+        message="Are you sure you want to delete this comment? This action cannot be undone."
+        confirmLabel="Delete"
+        variant="danger"
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      />
     </div>
   );
 });
@@ -142,7 +156,7 @@ const IssueComments = ({ issueId, projectOwnerId }: Props) => {
       </h3>
 
       {loading ? (
-        <p style={{ fontSize: 13, color: "var(--c-text-muted)" }}>Loading...</p>
+        <CommentSkeleton count={3} />
       ) : tree.length === 0 ? (
         <p style={{ fontSize: 13, color: "var(--c-text-muted)" }}>No comments yet.</p>
       ) : (

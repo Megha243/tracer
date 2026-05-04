@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useProjects, useTogglePin } from "../hooks/useProjectQueries";
+import { TableRowSkeleton } from "../components/Skeleton";
 
 const PAGE_SIZE = 10;
 
@@ -49,7 +50,7 @@ const Projects = () => {
         </div>
 
         {loading ? (
-          <div style={{ padding: 20, fontSize: 13, color: "var(--c-text-muted)" }}>Loading...</div>
+          <TableRowSkeleton rows={5} />
         ) : filtered.length === 0 ? (
           <div className="empty">
             <p className="empty__desc">

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { authApi } from "../api";
 import type { User } from "../types/api";
+import { ProfileSkeleton } from "../components/Skeleton";
 
 const Profile = () => {
   const [user, setUser] = useState<User | null>(null);
@@ -31,6 +32,8 @@ const Profile = () => {
   return (
     <div className="profile-page">
       {error && <div className="alert alert--error" style={{ marginBottom: 16 }}>{error}</div>}
+
+      {!user && !error && <ProfileSkeleton />}
 
       {user && (
         <div className="profile-page__content">

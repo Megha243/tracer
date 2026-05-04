@@ -5,6 +5,7 @@ import {
   listPendingInvitations,
   revokeInvitation,
 } from "../../api/projects";
+import ConfirmDialog from "../ConfirmDialog";
 
 type Props = {
   projectId: number;
@@ -29,6 +30,7 @@ const ProjectMembers = ({ projectId, members, isOwner, onRemoveMember }: Props) 
   const [invPage, setInvPage] = useState(0);
   const [invHasMore, setInvHasMore] = useState(false);
   const [revoking, setRevoking] = useState<number | null>(null);
+  const [confirmRevokeId, setConfirmRevokeId] = useState<number | null>(null);
 
   const fetchInvitations = useCallback(async (page: number) => {
     try {
@@ -62,7 +64,7 @@ const ProjectMembers = ({ projectId, members, isOwner, onRemoveMember }: Props) 
       await revokeInvitation(projectId, invitationId);
       void fetchInvitations(invPage);
     } catch { setError("Failed to revoke invitation."); }
-    finally { setRevoking(null); }
+    finally { setRevoking(null); setConfirmRevokeId(null); }
   };
 
   return (
@@ -147,7 +149,7 @@ const ProjectMembers = ({ projectId, members, isOwner, onRemoveMember }: Props) 
                       <div className="member-email">Invited {new Date(inv.created_at).toLocaleDateString()}</div>
                     </div>
                     <span />
-                    <button type="button" className="btn btn--danger btn--sm" disabled={revoking === inv.id} onClick={() => void handleRevoke(inv.id)}>
+                    <button type="button" className="btn btn--danger btn--sm" disabled={revoking === inv.id} onClick={() => setConfirmRevokeId(inv.id)}>
                       {revoking === inv.id ? "Revoking..." : "Revoke"}
                     </button>
                   </div>
@@ -163,6 +165,16 @@ const ProjectMembers = ({ projectId, members, isOwner, onRemoveMember }: Props) 
           )}
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmRevokeId != null}
+        title="Revoke Invitation"
+        message="Are you sure you want to revoke this invitation?"
+        confirmLabel="Revoke"
+        variant="warning"
+        onConfirm={() => confirmRevokeId != null ? void handleRevoke(confirmRevokeId) : undefined}
+        onCancel={() => setConfirmRevokeId(null)}
+      />
     </div>
   );
 };
