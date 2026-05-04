@@ -21,7 +21,7 @@ def _register_verify_login(
     client: TestClient,
     email: str = "flow@example.com",
     username: str = "flowuser",
-    password: str = "strongpass123",
+    password: str = "SuperSecret1!",
 ) -> tuple[dict, str]:
     """Register, verify, login. Returns (tokens, user_id)."""
     r = client.post(
@@ -49,6 +49,8 @@ def _register_verify_login(
     assert r.status_code == 200, r.text
     tokens = r.json()
     client.cookies.clear()
+    # Re-set CSRF token after clearing cookies
+    client.cookies.set("csrf_token", "test-csrf-token")
     return tokens, user_id
 
 

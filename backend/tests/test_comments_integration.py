@@ -48,7 +48,7 @@ def _create_issue(client: TestClient, tokens: dict, project_id: int) -> int:
 
 
 def _register_and_login(
-    client: TestClient, email: str, username: str, password: str = "strongpass123"
+    client: TestClient, email: str, username: str, password: str = "SuperSecret1!"
 ) -> dict:
     """Register a user, verify, and return auth tokens."""
     from uuid import UUID
@@ -83,6 +83,8 @@ def _register_and_login(
     assert r.status_code == 200, r.text
     tokens = r.json()
     client.cookies.clear()
+    # Re-set CSRF token after clearing cookies
+    client.cookies.set("csrf_token", "test-csrf-token")
     return tokens
 
 
