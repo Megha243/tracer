@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import Spinner from "../components/Spinner";
 
 import {
@@ -37,6 +37,7 @@ const TABS: { key: Tab; label: string }[] = [
 
 const ProjectDetail = () => {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const parsed = id ? Number(id) : NaN;
   const projectId = Number.isFinite(parsed) ? parsed : null;
   const { state: authState } = useAuth();
@@ -56,8 +57,8 @@ const ProjectDetail = () => {
   const createMut = useCreateProjectIssue(projectId);
   const updateMut = useUpdateProjectIssueOptimistic(projectId);
   const deleteMut = useDeleteProjectIssue(projectId);
-  const updateProjectMut = useUpdateProject(projectId!);
-  const deleteProjectMut = useDeleteProject(projectId!);
+  const updateProjectMut = useUpdateProject(projectId ?? 0);
+  const deleteProjectMut = useDeleteProject(projectId ?? 0);
 
   const handleCreateIssue = async (data: IssueCreateRequest) => {
     if (projectId == null) return;
@@ -82,8 +83,14 @@ const ProjectDetail = () => {
     setConfirmDeleteIssueId(null);
   };
 
+  const [statusError, setStatusError] = useState<string | null>(null);
+
   const handleStatusChange = useCallback(async (issueId: number, newStatus: Issue["status"]) => {
-    updateMut.mutate({ issueId, data: { status: newStatus } });
+    setStatusError(null);
+    updateMut.mutate(
+      { issueId, data: { status: newStatus } },
+      { onError: (err: Error) => { setStatusError(err.message || "Failed to update issue status."); } },
+    );
   }, [updateMut]);
 
   const openCreateDrawer = () => { setViewingIssue(null); setEditingIssue(null); setDrawerOpen(true); };
@@ -96,7 +103,7 @@ const ProjectDetail = () => {
 
   const handleDeleteProject = async () => {
     await deleteProjectMut.mutateAsync();
-    window.location.href = "/projects";
+    navigate("/projects", { replace: true });
   };
 
   const handleRemoveMember = async (memberId: string) => {
@@ -141,6 +148,8 @@ const ProjectDetail = () => {
 
   return (
     <div className="page">
+      {statusError && <div className="alert alert--error" style={{ marginBottom: 12 }}>{statusError}</div>}
+
       {/* Hero */}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, marginBottom: 20 }}>
         <div>

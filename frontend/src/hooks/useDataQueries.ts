@@ -2,14 +2,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as issuesApi from "../api/issues";
 import * as commentsApi from "../api/comments";
 import * as usersApi from "../api/users";
-import type { Issue, IssueCreateRequest, IssueUpdateRequest, Comment, CommentCreateRequest, CommentUpdateRequest, User } from "../types/api";
+import type { Issue, IssueCreateRequest, IssueUpdateRequest, Comment, CommentCreateRequest, CommentUpdateRequest, User, PaginatedIssueList } from "../types/api";
 import { queryKeys } from "./queryClient";
 
 // ─── Issues ──────────────────────────────────────────────────────────────────
 
 export function useIssues(filters?: Record<string, string | number | undefined>) {
   const cleaned = filters ? Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== undefined && v !== "")) : {};
-  return useQuery<Issue[]>({
+  return useQuery<PaginatedIssueList>({
     queryKey: queryKeys.issues.all(cleaned),
     queryFn: () => issuesApi.listIssues(cleaned as Parameters<typeof issuesApi.listIssues>[0]),
   });

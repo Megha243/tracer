@@ -61,10 +61,10 @@ export async function unpinProject(id: number): Promise<void> {
 // ---------------------------------------------------------------------------
 
 export async function listProjectIssues(projectId: number): Promise<Issue[]> {
-  const { data } = await api.get<Issue[]>("/issues", {
-    params: { project_id: projectId },
+  const { data } = await api.get<{ items: Issue[] }>("/issues", {
+    params: { project_id: projectId, limit: 100 },
   });
-  return data;
+  return data.items;
 }
 
 export async function createProjectIssue(
@@ -97,13 +97,6 @@ export async function deleteProjectIssue(
 // ---------------------------------------------------------------------------
 // Project Members
 // ---------------------------------------------------------------------------
-
-export async function addProjectMember(
-  projectId: number,
-  email: string,
-): Promise<void> {
-  await api.post(`/projects/${projectId}/members`, { email });
-}
 
 export async function removeProjectMember(
   projectId: number,

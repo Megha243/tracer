@@ -153,33 +153,33 @@ def test_full_flow_register_project_issue_comment_filter(client: TestClient) -> 
     # ── 5. Filter Issues by Status ────────────────────────────────────────
     r = client.get("/api/v1/issues?status=open", headers=headers)
     assert r.status_code == 200
-    open_issues = r.json()
+    open_issues = r.json()["items"]
     open_ids = {i["id"] for i in open_issues}
     assert issue_a_id in open_ids
     assert issue_b_id not in open_ids
 
     r = client.get("/api/v1/issues?status=closed", headers=headers)
     assert r.status_code == 200
-    closed_ids = {i["id"] for i in r.json()}
+    closed_ids = {i["id"] for i in r.json()["items"]}
     assert issue_b_id in closed_ids
     assert issue_a_id not in closed_ids
 
     # Filter by priority
     r = client.get("/api/v1/issues?priority=high", headers=headers)
     assert r.status_code == 200
-    high_ids = {i["id"] for i in r.json()}
+    high_ids = {i["id"] for i in r.json()["items"]}
     assert issue_a_id in high_ids
 
     # ── 6. Search Issues by Title ─────────────────────────────────────────
     r = client.get("/api/v1/issues?q=Login", headers=headers)
     assert r.status_code == 200
-    search_results = r.json()
+    search_results = r.json()["items"]
     assert any(i["id"] == issue_a_id for i in search_results)
     assert not any(i["id"] == issue_b_id for i in search_results)
 
     r = client.get("/api/v1/issues?q=docs", headers=headers)
     assert r.status_code == 200
-    search_results = r.json()
+    search_results = r.json()["items"]
     assert any(i["id"] == issue_b_id for i in search_results)
 
     # ── 7. Verify Issue Detail with Comments ──────────────────────────────

@@ -45,18 +45,20 @@ const IssueList = () => {
     limit: PAGE_SIZE,
   }), [filters.status, filters.priority, debouncedQ, offset]);
 
-  const { data: items = [], isLoading: loading, error } = useIssues(queryFilters);
+  const { data: paginatedData, isLoading: loading, error } = useIssues(queryFilters);
+  const items = paginatedData?.items ?? [];
+  const total = paginatedData?.total ?? 0;
 
   // Reset offset when filters change
   const resetKey = useMemo(() => `${filters.status}|${filters.priority}|${debouncedQ}`, [filters.status, filters.priority, debouncedQ]);
   useEffect(() => { setOffset(0); }, [resetKey]);
 
   const stats = useMemo(() => [
-    { label: "Total", value: items.length },
+    { label: "Total", value: total },
     { label: "Open", value: items.filter((i) => i.status === "open").length },
     { label: "High Priority", value: items.filter((i) => i.priority === "high" || i.priority === "critical").length },
     { label: "Comments", value: items.reduce((c, i) => c + i.comments.length, 0) },
-  ], [items]);
+  ], [items, total]);
 
   return (
     <div className="page">
@@ -147,8 +149,8 @@ const IssueList = () => {
       {!error && items.length > 0 && (
         <div className="pagination" style={{ marginTop: 16 }}>
           <button type="button" className="btn btn--secondary btn--sm" disabled={offset === 0} onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}>Previous</button>
-          <span>Showing {offset + 1}-{offset + items.length}</span>
-          <button type="button" className="btn btn--secondary btn--sm" disabled={items.length < PAGE_SIZE} onClick={() => setOffset((o) => o + PAGE_SIZE)}>Next</button>
+          <span>Showing {offset + 1}-{offset + items.length} of {total}</span>
+          <button type="button" className="btn btn--secondary btn--sm" disabled={offset + items.length >= total} onClick={() => setOffset((o) => o + PAGE_SIZE)}>Next</button>
         </div>
       )}
     </div>

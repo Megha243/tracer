@@ -59,7 +59,7 @@ def test_create_get_update_delete_issue(
     # List + search
     r = client.get("/api/v1/issues?q=Safari", headers=_auth_header(auth_tokens))
     assert r.status_code == 200, r.text
-    items = r.json()
+    items = r.json()["items"]
     assert any(i["id"] == issue_id for i in items)
 
     # Delete
@@ -98,13 +98,13 @@ def test_list_filters_by_status_priority(client: TestClient, auth_tokens: dict) 
 
     r = client.get("/api/v1/issues?status=open", headers=_auth_header(auth_tokens))
     assert r.status_code == 200
-    ids = {i["id"] for i in r.json()}
+    ids = {i["id"] for i in r.json()["items"]}
     assert id_a in ids
     assert id_b not in ids
 
     r = client.get("/api/v1/issues?priority=critical", headers=_auth_header(auth_tokens))
     assert r.status_code == 200
-    ids = {i["id"] for i in r.json()}
+    ids = {i["id"] for i in r.json()["items"]}
     assert id_b in ids
     assert id_a not in ids
 
@@ -157,7 +157,7 @@ def test_sort_by_title_asc(client: TestClient, auth_tokens: dict) -> None:
 
     r = client.get("/api/v1/issues?sort_by=title&sort_order=asc", headers=headers)
     assert r.status_code == 200
-    titles = [i["title"] for i in r.json()]
+    titles = [i["title"] for i in r.json()["items"]]
     assert titles == sorted(titles)
 
 
@@ -174,7 +174,7 @@ def test_sort_by_title_desc(client: TestClient, auth_tokens: dict) -> None:
 
     r = client.get("/api/v1/issues?sort_by=title&sort_order=desc", headers=headers)
     assert r.status_code == 200
-    titles = [i["title"] for i in r.json()]
+    titles = [i["title"] for i in r.json()["items"]]
     assert titles == sorted(titles, reverse=True)
 
 
@@ -196,7 +196,7 @@ def test_sort_by_priority(client: TestClient, auth_tokens: dict) -> None:
 
     r = client.get("/api/v1/issues?sort_by=priority&sort_order=asc", headers=headers)
     assert r.status_code == 200
-    priorities = [i["priority"] for i in r.json()]
+    priorities = [i["priority"] for i in r.json()["items"]]
     # Should be consistently ordered (not random)
     assert len(priorities) >= 4
 
@@ -219,17 +219,18 @@ def test_pagination_offset_limit(client: TestClient, auth_tokens: dict) -> None:
     # Fetch page of 2
     r = client.get("/api/v1/issues?offset=0&limit=2", headers=headers)
     assert r.status_code == 200
-    assert len(r.json()) == 2
+    assert len(r.json()["items"]) == 2
+    assert r.json()["total"] == 5
 
     # Fetch next page
     r = client.get("/api/v1/issues?offset=2&limit=2", headers=headers)
     assert r.status_code == 200
-    assert len(r.json()) == 2
+    assert len(r.json()["items"]) == 2
 
     # Fetch with offset beyond total → empty list
     r = client.get("/api/v1/issues?offset=999&limit=10", headers=headers)
     assert r.status_code == 200
-    assert len(r.json()) == 0
+    assert len(r.json()["items"]) == 0
 
 
 def test_pagination_limit_1_returns_single_item(client: TestClient, auth_tokens: dict) -> None:
@@ -244,7 +245,7 @@ def test_pagination_limit_1_returns_single_item(client: TestClient, auth_tokens:
 
     r = client.get("/api/v1/issues?limit=1", headers=headers)
     assert r.status_code == 200
-    assert len(r.json()) == 1
+    assert len(r.json()["items"]) == 1
 
 
 def test_pagination_rejects_negative_offset(client: TestClient, auth_tokens: dict) -> None:

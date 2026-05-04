@@ -1,6 +1,7 @@
 import { useState, useMemo, memo } from "react";
 import type { Issue } from "../../types/api";
 import type { ProjectMember } from "../../types/project";
+import { statusLabel } from "../../utils/issueEnums";
 
 type Props = {
   issues: Issue[];
@@ -11,7 +12,6 @@ type Props = {
   onDeleteIssue: (id: number) => void;
 };
 
-const statusLabel = (s: string) => s === "in_progress" ? "In progress" : s.charAt(0).toUpperCase() + s.slice(1);
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 type SortKey = "title" | "status" | "priority" | "assignee";

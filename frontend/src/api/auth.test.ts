@@ -99,11 +99,6 @@ describe("authApi.me", () => {
 });
 
 describe("authApi.logout", () => {
-  it("is a no-op (cookie auth)", () => {
-    authApi.logout();
-    expect(true).toBe(true);
-  });
-
   it("calls backend logout and clears token", async () => {
     authStore.set(true);
     let calls = 0;

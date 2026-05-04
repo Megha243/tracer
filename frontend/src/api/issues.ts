@@ -3,11 +3,12 @@ import type {
   IssueCreateRequest,
   IssueFilters,
   IssueUpdateRequest,
+  PaginatedIssueList,
 } from "../types/api";
 import { api } from "./client";
 
-export async function listIssues(filters?: IssueFilters): Promise<Issue[]> {
-  const { data } = await api.get<Issue[]>("/issues", { params: filters });
+export async function listIssues(filters?: IssueFilters): Promise<PaginatedIssueList> {
+  const { data } = await api.get<PaginatedIssueList>("/issues", { params: filters });
   return data;
 }
 

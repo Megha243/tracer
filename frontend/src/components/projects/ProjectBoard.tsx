@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, memo } from "react";
 import { List } from "react-window";
 import type { Issue } from "../../types/api";
 import type { ProjectMember } from "../../types/project";
+import { priorityLabel } from "../../utils/issueEnums";
 
 type Props = {
   issues: Issue[];
@@ -25,8 +26,6 @@ const PRIORITIES: Issue["priority"][] = ["low", "medium", "high", "critical"];
 const PRIORITY_ORDER: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 const CARD_HEIGHT = 76;
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
 // Virtualized card row
 const CardRow = memo(({ index, style, data }: { index: number; style: React.CSSProperties; data: { items: Issue[]; onView: (i: Issue) => void; onDragStart: (id: number) => void; onDragEnd: () => void } }) => {
   const issue = data.items[index];
@@ -44,7 +43,7 @@ const CardRow = memo(({ index, style, data }: { index: number; style: React.CSSP
       >
         <div className="board__card-title">{issue.title}</div>
         <div className="board__card-meta">
-          <span className={`badge badge--${issue.priority}`}>{capitalize(issue.priority)}</span>
+          <span className={`badge badge--${issue.priority}`}>{priorityLabel(issue.priority)}</span>
           {issue.assignee_name && <span>{issue.assignee_name}</span>}
           <span style={{ marginLeft: "auto", fontFamily: "var(--font-mono)", fontSize: 11 }}>#{issue.id}</span>
         </div>
@@ -102,7 +101,7 @@ const ProjectBoard = ({ issues, members, onCreateIssue, onViewIssue, onStatusCha
         <input className="input" type="search" placeholder="Search issues..." value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 220 }} />
         <select className="select" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as Issue["priority"] | "")} style={{ maxWidth: 140 }}>
           <option value="">All priorities</option>
-          {PRIORITIES.map((p) => <option key={p} value={p}>{capitalize(p)}</option>)}
+          {PRIORITIES.map((p) => <option key={p} value={p}>{priorityLabel(p)}</option>)}
         </select>
         <select className="select" value={assigneeFilter} onChange={(e) => setAssigneeFilter(e.target.value)} style={{ maxWidth: 160 }}>
           <option value="">All assignees</option>
@@ -162,7 +161,7 @@ const ProjectBoard = ({ issues, members, onCreateIssue, onViewIssue, onStatusCha
                 >
                   <div className="board__card-title">{issue.title}</div>
                   <div className="board__card-meta">
-                    <span className={`badge badge--${issue.priority}`}>{capitalize(issue.priority)}</span>
+                    <span className={`badge badge--${issue.priority}`}>{priorityLabel(issue.priority)}</span>
                     {issue.assignee_name && <span>{issue.assignee_name}</span>}
                     <span style={{ marginLeft: "auto", fontFamily: "var(--font-mono)", fontSize: 11 }}>#{issue.id}</span>
                   </div>
