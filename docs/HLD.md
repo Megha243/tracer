@@ -475,6 +475,54 @@ flowchart LR
 
 ---
 
+## Deployment URLs
+
+| Environment | Component | URL |
+|-------------|-----------|-----|
+| Production | Frontend (SPA) | `https://dfcl7ni0z7odm.cloudfront.net` |
+| Production | Backend API (via CloudFront) | `https://d1nxt5m8re9dsa.cloudfront.net/api/v1` |
+| Production | Swagger Docs | `https://d1nxt5m8re9dsa.cloudfront.net/docs` |
+| Local Dev | Frontend | `http://localhost:5173` |
+| Local Dev | Backend | `http://localhost:8000` |
+
+---
+
+## CI/CD Pipeline
+
+```mermaid
+flowchart LR
+    Push([Git Push]) --> Lint
+    subgraph Lint
+        FL[frontend-lint]
+        BL[backend-lint]
+    end
+    Lint --> Test
+    subgraph Test
+        FT[frontend-test]
+        BT[backend-test]
+    end
+    Test --> Build
+    subgraph Build
+        FB[frontend-build]
+        BB[backend-build-image<br/>Kaniko → DockerHub]
+    end
+    Build --> Deploy
+    subgraph Deploy
+        BD[backend-deploy<br/>Elastic Beanstalk]
+        FD[frontend-deploy<br/>S3 + CloudFront]
+    end
+```
+
+**Pipeline Trigger**: Changes to `backend/**` or `frontend/**` on `dev` or `main` branches.
+
+**Key Details:**
+- Backend image built via Kaniko (no Docker-in-Docker), pushed to DockerHub
+- Backend deployed as Dockerrun.aws.json pointing EB to the DockerHub image
+- Frontend built with `VITE_API_BASE_URL` injected, synced to S3, CloudFront invalidated
+- Migrations run automatically on container startup (EB cannot use CI runner for private VPC RDS)
+
+---
+
 ## Open Questions and Risks
 
 | # | Item | Type | Impact |

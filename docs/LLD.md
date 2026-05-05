@@ -784,13 +784,18 @@ sequenceDiagram
 
 All schema changes are managed via Alembic with sequential revision files:
 
-1. `723d33352094` — Create users table
-2. `3165e5734b3f` — Create users and refresh_tokens tables
-3. `5b5955be73cc` — Add email_tokens
-4. `a1b2c3d4e5f6` — Add issues, tags, comments
-5. `e5f6g7h8i9j1` — Add project_invitations
-6. `g7h8i9j0k1l2` — Add pinned_projects
-7. `h8i9j0k1l2m3` — Add project_tags
+| # | Revision | Description |
+|---|----------|-------------|
+| 1 | `3165e5734b3f` | Create `users` and `refresh_tokens` tables |
+| 2 | `5b5955be73cc` | Add `email_tokens` table |
+| 3 | `a1b2c3d4e5f6` | Add `issues`, `tags`, `comments` tables |
+| 4 | `b2c3d4e5f6g7` | Add `role` column to `users` (default "dev") |
+| 5 | `c3d4e5f6g7h8` | Add `projects`, `project_members` tables + `project_id` FK on issues |
+| 6 | `d4e5f6g7h8i9` | Add `parent_id` to `comments` (nested replies) |
+| 7 | `e5f6g7h8i9j0` | Add performance indexes (status, priority, assignee_id, project_id) |
+| 8 | `e5f6g7h8i9j1` | Add `project_invitations` table |
+| 9 | `g7h8i9j0k1l2` | Add `pinned_projects` table |
+| 10 | `h8i9j0k1l2m3` | Add `project_tags` table |
 
 **Migration Workflow:**
 ```bash
@@ -804,4 +809,4 @@ alembic upgrade head
 alembic downgrade -1
 ```
 
-Migrations run automatically post-deploy in CI (`backend-migrate` job).
+Migrations run automatically on container startup (`alembic upgrade head` in app startup). The CI runner cannot reach the private-VPC RDS instance directly.

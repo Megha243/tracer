@@ -5,6 +5,49 @@
 
 A full-stack issue tracking application with project boards, real-time collaboration, and team management — built for teams that need lightweight, self-hosted project management.
 
+**Live Demo:** [https://dfcl7ni0z7odm.cloudfront.net](https://dfcl7ni0z7odm.cloudfront.net)
+**API Docs:** [https://d1nxt5m8re9dsa.cloudfront.net/docs](https://d1nxt5m8re9dsa.cloudfront.net/docs)
+
+---
+
+## Project Structure
+
+```
+tracer/
+├── backend/                  # FastAPI REST API
+│   ├── app/
+│   │   ├── api/v1/          # Route handlers (auth, issues, comments, users, projects, invitations)
+│   │   ├── core/            # Config, database, security, caching, rate limiting, CSRF
+│   │   ├── models/          # SQLAlchemy ORM models (11 tables)
+│   │   ├── schemas/         # Pydantic request/response DTOs
+│   │   ├── repositories/    # Data access layer
+│   │   ├── services/        # Business logic layer
+│   │   └── main.py          # App factory + middleware stack
+│   ├── alembic/             # Database migrations (10 revisions)
+│   ├── tests/               # pytest test suite (15+ test modules)
+│   ├── Dockerfile           # Multi-stage production image (~180MB)
+│   └── requirements.txt     # Python dependencies
+├── frontend/                 # React SPA
+│   ├── src/
+│   │   ├── api/             # Axios client + API functions
+│   │   ├── auth/            # AuthProvider, guards, session management
+│   │   ├── components/      # Reusable UI (Header, SideNav, TagInput, Toast, ProjectBoard, etc.)
+│   │   ├── hooks/           # React Query hooks (data fetching + optimistic mutations)
+│   │   ├── pages/           # 16 route-level pages (lazy-loaded)
+│   │   ├── types/           # TypeScript interfaces
+│   │   └── theme/           # Dark/light mode toggle
+│   ├── package.json         # npm dependencies
+│   └── vite.config.ts       # Build config with code splitting + compression
+├── docs/
+│   ├── HLD.md               # High-Level Design
+│   ├── LLD.md               # Low-Level Design
+│   ├── ARD.md               # Architecture Decision Records
+│   └── standards/           # Team coding/process standards (15 files)
+├── .gitlab-ci.yml           # CI/CD pipeline (lint → test → build → deploy)
+├── docker-compose.yml       # Local development compose
+└── CLAUDE.md                # AI assistant guidance
+```
+
 ---
 
 ## Description
@@ -171,11 +214,14 @@ All endpoints are prefixed with `/api/v1`. Interactive documentation available a
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| GET | `/issues` | Yes | List issues (paginated, filterable) |
+| GET | `/issues` | Yes | List issues (paginated, filterable, sortable) |
 | POST | `/issues` | Yes | Create issue |
 | GET | `/issues/{id}` | Yes | Get issue detail |
-| PATCH | `/issues/{id}` | Yes | Update issue |
+| PUT | `/issues/{id}` | Yes | Full update issue |
+| PATCH | `/issues/{id}` | Yes | Partial update issue |
 | DELETE | `/issues/{id}` | Yes | Delete issue |
+
+**Query Filters:** `status`, `priority`, `assignee` (UUID), `project_id`, `q` (search), `tag`, `sort_by`, `sort_order`, `offset`, `limit`
 
 ### Comments (`/issues/{id}/comments`)
 
@@ -198,6 +244,7 @@ All endpoints are prefixed with `/api/v1`. Interactive documentation available a
 | POST | `/projects/{id}/pin` | Yes | Pin project |
 | DELETE | `/projects/{id}/pin` | Yes | Unpin project |
 | POST | `/projects/{id}/members` | Yes | Add member |
+| GET | `/projects/{id}/members` | Yes | List members |
 | DELETE | `/projects/{id}/members` | Yes | Remove member |
 
 ### Users (`/users`)
@@ -208,6 +255,56 @@ All endpoints are prefixed with `/api/v1`. Interactive documentation available a
 | PATCH | `/users/me` | Yes | Update profile |
 | POST | `/users/me/change-password` | Yes | Change password |
 | GET | `/users` | Yes | List all users |
+| POST | `/users/check-emails` | Yes | Validate email addresses |
+
+### Invitations
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| POST | `/projects/{id}/invitations` | Yes | Send invitation |
+| GET | `/projects/{id}/invitations` | Yes | List pending invitations |
+| DELETE | `/projects/{id}/invitations/{inv_id}` | Yes | Revoke invitation |
+| POST | `/invitations/accept?token=...` | Yes | Accept invitation |
+
+### Project Tags
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/projects/{id}/tags` | Yes | List project tags |
+| POST | `/projects/{id}/tags` | Yes | Create tag |
+| DELETE | `/projects/{id}/tags/{tag_id}` | Yes | Delete tag |
+
+---
+
+## Deployment
+
+### Production Architecture
+
+```
+Browser → CloudFront CDN → S3 (SPA static files)
+                         → Elastic Beanstalk (Docker → FastAPI) → RDS PostgreSQL
+                                                                → Redis (cache + rate limits)
+```
+
+| Component | Service | URL |
+|-----------|---------|-----|
+| Frontend | S3 + CloudFront | `https://dfcl7ni0z7odm.cloudfront.net` |
+| Backend API | Elastic Beanstalk + CloudFront | `https://d1nxt5m8re9dsa.cloudfront.net` |
+| Database | AWS RDS PostgreSQL | Private VPC |
+| Cache | Redis | In-memory fallback if unavailable |
+
+### CI/CD Pipeline (GitLab CI)
+
+Stages: **lint** → **test** → **build** → **deploy**
+
+- Backend: `ruff check` → `pytest` → Kaniko Docker build → EB deploy
+- Frontend: `eslint` → `vitest` → `npm build` → S3 sync + CloudFront invalidation
+
+Deploys trigger on pushes to `dev` or `main` branches.
+
+### Demo Credentials
+
+Register a new account at the live URL, or use the Swagger docs at `/docs` to test the API directly.
 
 ---
 
