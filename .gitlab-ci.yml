@@ -160,7 +160,7 @@ backend-deploy:
       EOF
 
     # Package and upload to S3
-    - apt-get update -qq && apt-get install -y -qq zip > /dev/null
+    - apt-get update -qq && apt-get install -y -qq zip curl > /dev/null
     - zip -j "${VERSION_LABEL}.zip" Dockerrun.aws.json
     - aws s3 cp "${VERSION_LABEL}.zip" "s3://${EB_S3_BUCKET}/${S3_KEY}"
 
@@ -188,8 +188,8 @@ backend-deploy:
     - |
       curl --silent --request POST \
         --header "PRIVATE-TOKEN: $GITLAB_API_TOKEN" \
-        --data-urlencode "note=✅ Backend deployed to Elastic Beanstalk (version $VERSION_LABEL)" \
-        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/repository/commits/$CI_COMMIT_SHA/comments"
+        --data-urlencode "note=✅ Backend deployed to EB (version $VERSION_LABEL)" \
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/repository/commits/$CI_COMMIT_SHA/comments" || true
   environment:
     name: backend-$CI_COMMIT_REF_SLUG
     url: https://d1nxt5m8re9dsa.cloudfront.net
@@ -225,6 +225,7 @@ frontend-deploy-prod:
         - .gitlab-ci.yml
   needs: [frontend-build]
   before_script:
+    - apt-get update -qq && apt-get install -y -qq curl > /dev/null
     - pip install awscli --quiet
   script:
     # Sync built files to S3
@@ -242,7 +243,7 @@ frontend-deploy-prod:
       curl --silent --request POST \
         --header "PRIVATE-TOKEN: $GITLAB_API_TOKEN" \
         --data-urlencode "note=✅ Frontend deployed to S3/CloudFront" \
-        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/repository/commits/$CI_COMMIT_SHA/comments"
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/repository/commits/$CI_COMMIT_SHA/comments" || true
   environment:
     name: production
     url: https://dfcl7ni0z7odm.cloudfront.net
