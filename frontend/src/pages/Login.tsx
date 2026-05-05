@@ -43,6 +43,8 @@ const Login = () => {
     setSubmitting(true);
     try {
       await authApi.login({ email: email.trim(), password });
+      // Set session hint cookie on frontend domain so refresh() doesn't bail out
+      document.cookie = "logged_in=1; path=/; max-age=604800; SameSite=Lax";
       await refresh();
       addToast("success", "Welcome back!");
       // Navigation is handled by the useEffect watching state.status

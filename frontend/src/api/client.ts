@@ -14,19 +14,21 @@ export const api = axios.create({
   withCredentials: true,
 });
 
-// ─── CSRF: read csrf_token cookie and attach as X-CSRF-Token header ─────────
+// ─── CSRF: store token from response headers and attach on mutating requests ─
 
-function getCsrfToken(): string | undefined {
-  const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]*)/);
-  return match ? decodeURIComponent(match[1]) : undefined;
-}
+let csrfToken: string | undefined;
+
+api.interceptors.response.use((response) => {
+  const token = response.headers["x-csrf-token"];
+  if (token) csrfToken = token;
+  return response;
+});
 
 api.interceptors.request.use((config) => {
   const method = (config.method ?? "get").toUpperCase();
   if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
-    const token = getCsrfToken();
-    if (token) {
-      config.headers.set("X-CSRF-Token", token);
+    if (csrfToken) {
+      config.headers.set("X-CSRF-Token", csrfToken);
     }
   }
   return config;

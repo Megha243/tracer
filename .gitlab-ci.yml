@@ -12,6 +12,25 @@ default:
     paths:
       - frontend/.npm-cache
 
+# ───────────────────────── VARIABLES ─────────────────────────
+# Set these in GitLab → Settings → CI/CD → Variables:
+#
+#   AWS_ACCESS_KEY_ID          – IAM user with S3, CloudFront, EB permissions
+#   AWS_SECRET_ACCESS_KEY      – corresponding secret
+#   AWS_DEFAULT_REGION         – ap-south-1
+#   S3_BUCKET                  – tracer-frontend-prod
+#   CLOUDFRONT_DISTRIBUTION_ID – EZNMFYMYCU9O4
+#   EB_APP_NAME                – tracer-backend-prod
+#   EB_ENV_NAME                – Tracer-backend-prod-env
+#   EB_S3_BUCKET               – elasticbeanstalk-ap-south-1-521544431663
+#   DOCKERHUB_USER             – Docker Hub username
+#   DOCKERHUB_TOKEN            – Docker Hub access token
+#   DATABASE_URL               – production RDS connection string
+#   VITE_API_BASE_URL          – https://d1nxt5m8re9dsa.cloudfront.net
+#   GITLAB_API_TOKEN           – for commit comments
+
+# ───────────────────────── LINT ──────────────────────────────
+
 frontend-lint:
   stage: lint
   image: node:20
@@ -24,18 +43,6 @@ frontend-lint:
     - npm ci --cache .npm-cache
     - npm run lint
 
-frontend-test:
-  stage: test
-  image: node:20
-  rules:
-    - changes:
-        - frontend/**/*
-        - .gitlab-ci.yml
-  script:
-    - cd frontend
-    - npm ci --cache .npm-cache
-    - npm test
-
 backend-lint:
   stage: lint
   image: python:3.11
@@ -47,6 +54,20 @@ backend-lint:
     - cd backend
     - pip install ruff
     - ruff check .
+
+# ───────────────────────── TEST ──────────────────────────────
+
+frontend-test:
+  stage: test
+  image: node:20
+  rules:
+    - changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
+  script:
+    - cd frontend
+    - npm ci --cache .npm-cache
+    - npm test
 
 backend-test:
   stage: test
@@ -63,6 +84,8 @@ backend-test:
     - cd backend
     - pip install -r requirements.txt
     - pytest -q
+
+# ───────────────────────── BUILD ─────────────────────────────
 
 backend-build-image:
   stage: build
@@ -84,52 +107,16 @@ backend-build-image:
       --destination "docker.io/$DOCKERHUB_USER/tracer-backend:$CI_COMMIT_SHA"
       --destination "docker.io/$DOCKERHUB_USER/tracer-backend:latest"
 
-backend-deploy:
-  stage: deploy
-  image: alpine:3
-  rules:
-    - if: $CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"
-  needs: [backend-build-image]
-  script:
-    - apk add --no-cache curl
-    - echo "Triggering Render deploy"
-    - curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK_URL"
-    - |
-      curl --silent --request POST \
-        --header "PRIVATE-TOKEN: $GITLAB_API_TOKEN" \
-        --data-urlencode "note=Backend deploy triggered on Render (image tag $CI_COMMIT_SHA)" \
-        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/repository/commits/$CI_COMMIT_SHA/comments"
-  environment:
-    name: backend-$CI_COMMIT_REF_SLUG
-
-backend-migrate:
-  stage: deploy
-  image: python:3.11
-  rules:
-    - if: $CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"
-      changes:
-        - backend/**/*
-  needs: [backend-deploy]
-  variables:
-    DATABASE_URL: $DATABASE_URL
-  script:
-    - cd backend
-    - pip install -r requirements.txt
-    - alembic upgrade head
-  environment:
-    name: backend-$CI_COMMIT_REF_SLUG
-
 frontend-build:
   stage: build
   image: node:20
-  variables:
-    VITE_API_BASE_URL: $VITE_API_BASE_URL
   rules:
     - changes:
         - frontend/**/*
         - .gitlab-ci.yml
   script:
     - cd frontend
+    - echo "VITE_API_BASE_URL=$VITE_API_BASE_URL" > .env.production
     - npm ci --cache .npm-cache
     - npm run build
   artifacts:
@@ -137,56 +124,98 @@ frontend-build:
       - frontend/dist
     expire_in: 1 week
 
-frontend-deploy-preview:
+# ───────────────────────── DEPLOY ────────────────────────────
+
+# --- Backend → Elastic Beanstalk (Docker) ---
+
+backend-deploy:
   stage: deploy
-  image: node:20
+  image: python:3.11-slim
   rules:
-    - if: $CI_COMMIT_BRANCH != "main" && $CI_COMMIT_BRANCH != "dev"
+    - if: $CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"
       changes:
-        - frontend/**/*
-        - .gitlab-ci.yml
-  needs: [frontend-build]
+        - backend/**/*
+  needs: [backend-build-image]
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq zip curl > /dev/null
+    - pip install awscli --quiet
   script:
-    - npm install -g netlify-cli
-    - netlify deploy --dir=frontend/dist --site=$NETLIFY_SITE_ID --auth=$NETLIFY_AUTH_TOKEN --json > deploy.json
-    - DEPLOY_URL=$(node -e "console.log(require('./deploy.json').deploy_url)")
-    - echo "DEPLOY_URL=$DEPLOY_URL" > deploy.env
-    - echo "Preview URL $DEPLOY_URL"
+    - export VERSION_LABEL="tracer-backend-${CI_COMMIT_SHORT_SHA}-$(date +%s)"
+    - export S3_KEY="tracer-backend/${VERSION_LABEL}.zip"
+
+    # Package backend source + Dockerfile (EB builds the image itself)
+    - cd backend
+    - zip -r "../${VERSION_LABEL}.zip" . -x "*.pyc" "__pycache__/*" ".env" "tests/*" "*.zip"
+    - cd ..
+    - aws s3 cp "${VERSION_LABEL}.zip" "s3://${EB_S3_BUCKET}/${S3_KEY}"
+
+    # Create EB application version and deploy
+    - |
+      aws elasticbeanstalk create-application-version \
+        --application-name "$EB_APP_NAME" \
+        --version-label "$VERSION_LABEL" \
+        --source-bundle S3Bucket="$EB_S3_BUCKET",S3Key="$S3_KEY" \
+        --no-auto-create-application
+    - |
+      aws elasticbeanstalk update-environment \
+        --environment-name "$EB_ENV_NAME" \
+        --version-label "$VERSION_LABEL"
+
+    # Wait for environment to be ready (up to 5 min)
+    - |
+      aws elasticbeanstalk wait environment-updated \
+        --environment-name "$EB_ENV_NAME" \
+        --version-label "$VERSION_LABEL"
+
+    - echo "✅ Backend deployed to EB — version $VERSION_LABEL"
+
+    # Post commit comment
     - |
       curl --silent --request POST \
         --header "PRIVATE-TOKEN: $GITLAB_API_TOKEN" \
-        --data-urlencode "note=Preview deploy: $DEPLOY_URL" \
-        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/repository/commits/$CI_COMMIT_SHA/comments"
-  artifacts:
-    reports:
-      dotenv: deploy.env
+        --data-urlencode "note=✅ Backend deployed to EB (version $VERSION_LABEL)" \
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/repository/commits/$CI_COMMIT_SHA/comments" || true
   environment:
-    name: preview/$CI_COMMIT_REF_SLUG
-    url: $DEPLOY_URL
+    name: backend-$CI_COMMIT_REF_SLUG
+    url: https://d1nxt5m8re9dsa.cloudfront.net
+
+# --- DB Migrations ---
+
+# NOTE: Migrations run automatically via on_startup in the EB container.
+# The CI runner cannot reach RDS (private VPC). If needed in the future,
+# run migrations from a bastion host or as an EB container command.
+
+# --- Frontend → S3 + CloudFront ---
 
 frontend-deploy-prod:
   stage: deploy
-  image: node:20
+  image: python:3.11-slim
   rules:
-    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"
       changes:
         - frontend/**/*
         - .gitlab-ci.yml
   needs: [frontend-build]
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq curl > /dev/null
+    - pip install awscli --quiet
   script:
-    - npm install -g netlify-cli
-    - netlify deploy --prod --dir=frontend/dist --site=$NETLIFY_SITE_ID --auth=$NETLIFY_AUTH_TOKEN --json > deploy.json
-    - DEPLOY_URL=$(node -e "console.log(require('./deploy.json').deploy_url)")
-    - echo "DEPLOY_URL=$DEPLOY_URL" > deploy.env
-    - echo "Production URL $DEPLOY_URL"
+    # Sync built files to S3
+    - aws s3 sync frontend/dist/ "s3://${FRONTEND_S3_BUCKET}" --delete
+
+    # Invalidate CloudFront cache so changes go live immediately
+    - |
+      aws cloudfront create-invalidation \
+        --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" \
+        --paths "/*"
+
+    - echo "✅ Frontend deployed to S3 + CloudFront"
+
     - |
       curl --silent --request POST \
         --header "PRIVATE-TOKEN: $GITLAB_API_TOKEN" \
-        --data-urlencode "note=Production deploy: $DEPLOY_URL" \
-        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/repository/commits/$CI_COMMIT_SHA/comments"
-  artifacts:
-    reports:
-      dotenv: deploy.env
+        --data-urlencode "note=✅ Frontend deployed to S3/CloudFront" \
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/repository/commits/$CI_COMMIT_SHA/comments" || true
   environment:
     name: production
-    url: $DEPLOY_URL
+    url: https://dfcl7ni0z7odm.cloudfront.net
