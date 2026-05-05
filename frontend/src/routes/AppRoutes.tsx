@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 
 import { RequireAuth } from "../auth/RequireAuth";
+import { RedirectIfAuth } from "../auth/RedirectIfAuth";
 
 // Lazy-loaded pages — each becomes its own chunk
 const Login = lazy(() => import("../pages/Login"));
@@ -27,11 +28,13 @@ const AppRoutes = () => {
   return (
     <Suspense fallback={<PageSpinner />}>
       <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route element={<RedirectIfAuth />}>
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
+        </Route>
 
         <Route element={<RequireAuth />}>
           <Route path="/" element={<Dashboard />} />

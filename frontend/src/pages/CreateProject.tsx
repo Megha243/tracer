@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { createProject } from "../api/projects";
+import { checkEmails } from "../api/users";
 import { extractErrorMessage } from "../utils/errors";
 import { useToast } from "../components/toast";
 
@@ -10,15 +11,28 @@ const CreateProject = () => {
   const [description, setDescription] = useState("");
   const [emails, setEmails] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [emailErrors, setEmailErrors] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const { addToast } = useToast();
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim()) { setError("Project title is required."); return; }
-    setSubmitting(true); setError(null);
+    setSubmitting(true); setError(null); setEmailErrors([]);
     try {
       const memberEmails = emails.split(/[,\n]+/).map((s) => s.trim()).filter(Boolean);
+
+      // Validate emails exist in the system before creating the project
+      if (memberEmails.length > 0) {
+        const result = await checkEmails(memberEmails);
+        if (result.invalid.length > 0) {
+          setEmailErrors(result.invalid);
+          setError(`The following emails are not registered: ${result.invalid.join(", ")}`);
+          setSubmitting(false);
+          return;
+        }
+      }
+
       const project = await createProject({
         title: title.trim(),
         description: description.trim() || undefined,
@@ -62,8 +76,11 @@ const CreateProject = () => {
             <label className="field__label" htmlFor="proj-members">
               Invite Members <span style={{ fontWeight: 400, color: "var(--c-text-muted)" }}>(optional)</span>
             </label>
-            <textarea id="proj-members" className="textarea" rows={2} placeholder="alice@example.com, bob@example.com" value={emails} onChange={(e) => setEmails(e.target.value)} />
+            <textarea id="proj-members" className="textarea" rows={2} placeholder="alice@example.com, bob@example.com" value={emails} onChange={(e) => { setEmails(e.target.value); setEmailErrors([]); }} />
             <span className="field__hint">Comma-separated emails of existing users.</span>
+            {emailErrors.length > 0 && (
+              <span className="field__error">Not found: {emailErrors.join(", ")}</span>
+            )}
           </div>
 
           <div style={{ display: "flex", gap: 8, marginTop: 4 }}>

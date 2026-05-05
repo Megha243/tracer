@@ -1,6 +1,7 @@
 """User endpoints (v1): list users, profile management."""
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -57,3 +58,39 @@ async def list_users(
 ) -> list[UserRead]:
     _ = current_user
     return await UserRepository(db).list_all(offset=offset, limit=limit)
+
+
+class CheckEmailsRequest(BaseModel):
+    emails: list[str]
+
+
+class CheckEmailsResponse(BaseModel):
+    valid: list[str]
+    invalid: list[str]
+
+
+@router.post(
+    "/check-emails",
+    response_model=CheckEmailsResponse,
+    summary="Check which emails exist in the system",
+)
+async def check_emails(
+    data: CheckEmailsRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> CheckEmailsResponse:
+    """Given a list of emails, return which ones belong to registered users."""
+    _ = current_user
+    repo = UserRepository(db)
+    valid: list[str] = []
+    invalid: list[str] = []
+    for email in data.emails:
+        normalized = email.strip().lower()
+        if not normalized:
+            continue
+        user = await repo.get_by_email(normalized)
+        if user:
+            valid.append(normalized)
+        else:
+            invalid.append(normalized)
+    return CheckEmailsResponse(valid=valid, invalid=invalid)

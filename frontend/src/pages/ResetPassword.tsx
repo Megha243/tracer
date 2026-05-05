@@ -145,21 +145,44 @@ const ResetPassword = () => {
 
           <div className="field">
             <label className="field__label" htmlFor="reset-confirm">Confirm new password</label>
-            <input
-              id="reset-confirm"
-              className="input"
-              type={showPassword ? "text" : "password"}
-              autoComplete="new-password"
-              placeholder="Re-enter your password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              aria-invalid={Boolean(errors.confirm)}
-              aria-describedby={errors.confirm ? "reset-confirm-error" : undefined}
-              disabled={submitting}
-              required
-            />
+            <div style={{ position: "relative" }}>
+              <input
+                id="reset-confirm"
+                className="input"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                placeholder="Re-enter your password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                aria-invalid={Boolean(errors.confirm)}
+                aria-describedby={errors.confirm ? "reset-confirm-error" : undefined}
+                disabled={submitting}
+                required
+                style={{ paddingRight: 52 }}
+              />
+              <button
+                type="button"
+                className="auth__pw-toggle"
+                style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)" }}
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
             {errors.confirm && <span className="field__error" id="reset-confirm-error">{errors.confirm}</span>}
           </div>
+
+          <label className="auth__show-pw" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer", color: "var(--c-text)" }}>
+            <input
+              type="checkbox"
+              checked={showPassword}
+              onChange={() => setShowPassword((v) => !v)}
+              style={{ accentColor: "var(--c-primary)" }}
+            />
+            Show password
+          </label>
 
           <button type="submit" className="auth__submit" disabled={submitting} aria-busy={submitting}>
             {submitting && <span className="auth__spinner" aria-hidden="true" />}

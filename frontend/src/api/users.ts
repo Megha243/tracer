@@ -28,3 +28,13 @@ export interface ChangePasswordRequest {
 export async function changePassword(payload: ChangePasswordRequest): Promise<void> {
   await api.post("/users/me/change-password", payload);
 }
+
+export interface CheckEmailsResponse {
+  valid: string[];
+  invalid: string[];
+}
+
+export async function checkEmails(emails: string[]): Promise<CheckEmailsResponse> {
+  const { data } = await api.post<CheckEmailsResponse>("/users/check-emails", { emails });
+  return data;
+}
