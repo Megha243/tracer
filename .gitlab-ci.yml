@@ -135,6 +135,7 @@ backend-deploy:
     - if: $CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"
       changes:
         - backend/**/*
+        - .gitlab-ci.yml
   needs: [backend-build-image]
   before_script:
     - apt-get update -qq && apt-get install -y -qq zip curl > /dev/null
@@ -143,10 +144,23 @@ backend-deploy:
     - export VERSION_LABEL="tracer-backend-${CI_COMMIT_SHORT_SHA}-$(date +%s)"
     - export S3_KEY="tracer-backend/${VERSION_LABEL}.zip"
 
-    # Package backend source + Dockerfile (EB builds the image itself)
-    - cd backend
-    - zip -r "../${VERSION_LABEL}.zip" . -x "*.pyc" "__pycache__/*" ".env" "tests/*" "*.zip"
-    - cd ..
+    # Create Dockerrun.aws.json that points EB to the Docker Hub image
+    - |
+      cat > Dockerrun.aws.json <<EOF
+      {
+        "AWSEBDockerrunVersion": "1",
+        "Image": {
+          "Name": "docker.io/${DOCKERHUB_USER}/tracer-backend:${CI_COMMIT_SHA}",
+          "Update": "true"
+        },
+        "Ports": [
+          { "ContainerPort": 8000, "HostPort": 8000 }
+        ]
+      }
+      EOF
+
+    # Package and upload to S3
+    - zip -j "${VERSION_LABEL}.zip" Dockerrun.aws.json
     - aws s3 cp "${VERSION_LABEL}.zip" "s3://${EB_S3_BUCKET}/${S3_KEY}"
 
     # Create EB application version and deploy
