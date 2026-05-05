@@ -20,6 +20,8 @@ const Profile = () => {
   const [currentPw, setCurrentPw] = useState("");
   const [newPw, setNewPw] = useState("");
   const [confirmPw, setConfirmPw] = useState("");
+  const [showOldPw, setShowOldPw] = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
   const [pwError, setPwError] = useState<string | null>(null);
   const [pwSuccess, setPwSuccess] = useState<string | null>(null);
   const [savingPw, setSavingPw] = useState(false);
@@ -218,38 +220,58 @@ const Profile = () => {
             <form onSubmit={onChangePassword}>
               <div className="profile-field">
                 <label className="profile-field__label">Current password</label>
-                <div className="profile-field__edit">
+                <div style={{ position: "relative" }}>
                   <input
                     className="input"
-                    type="password"
+                    type={showOldPw ? "text" : "password"}
                     value={currentPw}
                     onChange={(e) => setCurrentPw(e.target.value)}
                     autoComplete="current-password"
                     disabled={savingPw}
+                    style={{ paddingRight: 52 }}
                   />
+                  <button
+                    type="button"
+                    className="auth__pw-toggle"
+                    style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)" }}
+                    onClick={() => setShowOldPw((v) => !v)}
+                    aria-label={showOldPw ? "Hide password" : "Show password"}
+                  >
+                    {showOldPw ? "Hide" : "Show"}
+                  </button>
                 </div>
               </div>
 
               <div className="profile-field">
                 <label className="profile-field__label">New password</label>
-                <div className="profile-field__edit">
+                <div style={{ position: "relative" }}>
                   <input
                     className="input"
-                    type="password"
+                    type={showNewPw ? "text" : "password"}
                     value={newPw}
                     onChange={(e) => setNewPw(e.target.value)}
                     autoComplete="new-password"
                     disabled={savingPw}
+                    style={{ paddingRight: 52 }}
                   />
+                  <button
+                    type="button"
+                    className="auth__pw-toggle"
+                    style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)" }}
+                    onClick={() => setShowNewPw((v) => !v)}
+                    aria-label={showNewPw ? "Hide password" : "Show password"}
+                  >
+                    {showNewPw ? "Hide" : "Show"}
+                  </button>
                 </div>
               </div>
 
               <div className="profile-field">
                 <label className="profile-field__label">Confirm new password</label>
-                <div className="profile-field__edit">
+                <div>
                   <input
                     className="input"
-                    type="password"
+                    type={showNewPw ? "text" : "password"}
                     value={confirmPw}
                     onChange={(e) => setConfirmPw(e.target.value)}
                     autoComplete="new-password"
@@ -268,7 +290,7 @@ const Profile = () => {
                   className="btn btn--sm btn--ghost"
                   type="button"
                   disabled={savingPw}
-                  onClick={() => { setShowPwForm(false); setCurrentPw(""); setNewPw(""); setConfirmPw(""); setPwError(null); }}
+                  onClick={() => { setShowPwForm(false); setShowOldPw(false); setShowNewPw(false); setCurrentPw(""); setNewPw(""); setConfirmPw(""); setPwError(null); }}
                 >
                   Cancel
                 </button>

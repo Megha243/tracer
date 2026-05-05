@@ -1,20 +1,15 @@
 """CSRF protection middleware for state-changing requests.
 
-When ``COOKIE_SAMESITE=none`` the browser will attach cookies on cross-site
-requests, so an attacker's page could trigger POST/PUT/DELETE calls
-automatically.  This middleware mitigates that by requiring a matching
-``X-CSRF-Token`` header for every mutating request.
+Cross-origin compatible approach:
+  1. On every response we set a ``csrf_token`` cookie (not HttpOnly) AND
+     expose the token via the ``X-CSRF-Token`` response header.
+  2. On mutating requests we check the ``X-CSRF-Token`` request header
+     against the cookie value.
+  3. The frontend reads the token from the **response header** (works
+     cross-origin, unlike reading the cookie via document.cookie) and
+     echoes it on subsequent requests.
 
-Flow:
-  1. On any response, if the client has no ``csrf_token`` cookie we set one
-     (a random hex token).  The cookie is **not** HttpOnly so the frontend
-     JS can read it.
-  2. On every POST / PUT / PATCH / DELETE request the middleware compares
-     the ``X-CSRF-Token`` header against the ``csrf_token`` cookie.
-  3. If they don't match → 403 Forbidden.
-
-The frontend just needs to read ``document.cookie`` for ``csrf_token`` and
-send it back as ``X-CSRF-Token`` on every mutating fetch/axios call.
+This keeps CSRF protection intact while supporting cross-origin deployments.
 """
 
 import secrets
@@ -44,7 +39,7 @@ _EXEMPT_PATHS = frozenset({
 
 
 class CSRFMiddleware(BaseHTTPMiddleware):
-    """Double-submit cookie CSRF protection."""
+    """Double-submit cookie CSRF protection (cross-origin safe)."""
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         # Safe methods and exempt paths skip the check
@@ -62,16 +57,21 @@ class CSRFMiddleware(BaseHTTPMiddleware):
                 )
             response = await call_next(request)
 
-        # Ensure the CSRF cookie is always set so the frontend can read it
+        # Ensure the CSRF cookie is always present
+        csrf_value = request.cookies.get(_CSRF_COOKIE) or secrets.token_hex(32)
         if _CSRF_COOKIE not in request.cookies:
             response.set_cookie(
                 key=_CSRF_COOKIE,
-                value=secrets.token_hex(32),
-                httponly=False,  # JS must be able to read this
+                value=csrf_value,
+                httponly=False,
                 secure=settings.COOKIE_SECURE,
                 samesite=settings.COOKIE_SAMESITE,
                 domain=settings.COOKIE_DOMAIN,
                 path="/",
             )
+
+        # Always expose the token in a response header so cross-origin
+        # frontends can read it (they can't read the cookie via JS)
+        response.headers[_CSRF_HEADER] = csrf_value
 
         return response

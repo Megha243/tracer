@@ -64,6 +64,7 @@ if settings.BACKEND_CORS_ORIGINS:
             "X-Request-ID",
             "X-CSRF-Token",
         ],
+        expose_headers=["X-CSRF-Token"],
     )
 
 # ProxyHeadersMiddleware — trusts X-Forwarded-For / X-Forwarded-Proto from

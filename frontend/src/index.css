@@ -127,14 +127,6 @@ p { margin: 0; }
   background: var(--c-surface);
 }
 
-@media (max-width: 768px) {
-  .shell {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 48px 1fr;
-  }
-  .shell__main, .shell__header { grid-column: 1; }
-}
-
 /* ── Header ───────────────────────────────────────────── */
 .header__title {
   font-size: 18px;
@@ -177,14 +169,6 @@ p { margin: 0; }
   flex-direction: column;
   gap: 8px;
   overflow-y: auto;
-}
-
-@media (max-width: 768px) {
-  .snav {
-    position: relative; height: auto;
-    border-right: 0; border-bottom: 1px solid var(--c-border);
-    flex-direction: row; padding: 8px 16px; overflow-x: auto;
-  }
 }
 
 .snav__brand {
@@ -1023,10 +1007,106 @@ p { margin: 0; }
 }
 
 /* ── Responsive ───────────────────────────────────────── */
-@media (max-width: 768px) {
-  .home__layout { grid-template-columns: 1fr; }
-  .home__sidebar { border-right: 0; border-bottom: 1px solid var(--c-border); max-height: 200px; }
-  .board { grid-template-columns: 1fr; }
+
+/* Tablet (max 1024px) */
+@media (max-width: 1024px) {
+  .shell { grid-template-columns: 200px 1fr; }
+  .page { padding: 20px 20px; }
   .stats { grid-template-columns: repeat(2, 1fr); }
+  .board { grid-template-columns: repeat(2, 1fr); }
+  .detail-grid { grid-template-columns: 1fr 1fr; }
+  .home__layout { grid-template-columns: 180px 1fr; }
+  .profile-page { padding: 20px; }
+}
+
+/* Mobile (max 768px) */
+@media (max-width: 768px) {
+  .shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 48px 1fr;
+  }
+  .shell__main, .shell__header { grid-column: 1; }
+
+  .snav {
+    position: relative; height: auto;
+    border-right: 0; border-bottom: 1px solid var(--c-border);
+    flex-direction: row; padding: 8px 16px; overflow-x: auto;
+    gap: 4px;
+  }
+  .snav__brand { margin-bottom: 0; padding: 4px 8px; }
+  .snav__brandText { display: none; }
+  .snav__nav { flex-direction: row; gap: 2px; }
+  .snav__footer { margin-top: 0; padding-top: 0; border-top: none; flex-direction: row; }
+  .snav__themeToggle { padding: 4px 8px; }
+  .snav__metaMuted { display: none; }
+
+  .page { padding: 16px 14px; }
+  .page__header { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .page__title { font-size: 18px; }
+
+  .home__layout { grid-template-columns: 1fr; }
+  .home__sidebar {
+    border-right: 0; border-bottom: 1px solid var(--c-border);
+    max-height: 180px; overflow-y: auto;
+  }
+  .home__content { padding: 12px; }
+  .home__board-header { flex-direction: column; align-items: flex-start; gap: 8px; }
+
+  .board { grid-template-columns: 1fr; }
+  .stats { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .stat { padding: 10px 12px; }
+  .stat__value { font-size: 18px; }
+
   .detail-grid { grid-template-columns: 1fr; }
+
+  .toolbar { flex-wrap: wrap; padding: 10px 12px; }
+  .toolbar .input { max-width: 100%; flex: 1; min-width: 0; }
+
+  .tabs { padding: 0 12px; overflow-x: auto; }
+  .tabs__item { padding: 8px 10px; font-size: 12px; white-space: nowrap; }
+
+  .drawer { width: 100vw; }
+
+  .card--padded { padding: 14px 16px; }
+
+  .table-wrap { margin: 0 -14px; }
+  .table th, .table td { padding: 8px 10px; font-size: 12px; }
+
+  .member-row { grid-template-columns: 28px 1fr auto; gap: 8px; padding: 8px 10px; }
+  .add-member-row { flex-direction: column; }
+  .add-member-row .input { width: 100%; }
+
+  .profile-page { padding: 16px 14px; max-width: 100%; }
+  .profile-hero { flex-direction: column; text-align: center; padding: 16px; }
+  .profile-hero__badges { justify-content: center; }
+  .profile-field__edit { flex-direction: column; align-items: stretch; }
+  .profile-field__edit .input { max-width: 100%; }
+
+  .confirm { width: min(360px, 92vw); padding: 20px; }
+
+  .pagination { gap: 8px; font-size: 12px; }
+}
+
+/* Small mobile (max 480px) */
+@media (max-width: 480px) {
+  .page { padding: 12px 10px; }
+  .page__title { font-size: 16px; }
+
+  .stats { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .stat { padding: 8px 10px; }
+  .stat__label { font-size: 10px; }
+  .stat__value { font-size: 16px; }
+
+  .auth__card { padding: 20px 16px; }
+  .auth__title { font-size: 18px; }
+
+  .btn--lg { padding: 7px 12px; font-size: 13px; }
+
+  .board__card { padding: 8px 10px; }
+  .board__card-title { font-size: 12px; }
+
+  .toast-container { bottom: 12px; right: 12px; max-width: calc(100vw - 24px); }
+
+  .comment { padding: 8px 10px; }
+  .comment__body { font-size: 12px; }
 }

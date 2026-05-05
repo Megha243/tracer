@@ -110,14 +110,13 @@ backend-build-image:
 frontend-build:
   stage: build
   image: node:20
-  variables:
-    VITE_API_BASE_URL: $VITE_API_BASE_URL
   rules:
     - changes:
         - frontend/**/*
         - .gitlab-ci.yml
   script:
     - cd frontend
+    - echo "VITE_API_BASE_URL=$VITE_API_BASE_URL" > .env.production
     - npm ci --cache .npm-cache
     - npm run build
   artifacts:
@@ -139,29 +138,16 @@ backend-deploy:
         - .gitlab-ci.yml
   needs: [backend-build-image]
   before_script:
+    - apt-get update -qq && apt-get install -y -qq zip curl > /dev/null
     - pip install awscli --quiet
   script:
     - export VERSION_LABEL="tracer-backend-${CI_COMMIT_SHORT_SHA}-$(date +%s)"
     - export S3_KEY="tracer-backend/${VERSION_LABEL}.zip"
 
-    # Create Dockerrun.aws.json that points EB to the Docker Hub image
-    - |
-      cat > Dockerrun.aws.json <<EOF
-      {
-        "AWSEBDockerrunVersion": "1",
-        "Image": {
-          "Name": "docker.io/${DOCKERHUB_USER}/tracer-backend:${CI_COMMIT_SHA}",
-          "Update": "true"
-        },
-        "Ports": [
-          { "ContainerPort": 8000, "HostPort": 8000 }
-        ]
-      }
-      EOF
-
-    # Package and upload to S3
-    - apt-get update -qq && apt-get install -y -qq zip curl > /dev/null
-    - zip -j "${VERSION_LABEL}.zip" Dockerrun.aws.json
+    # Package backend source + Dockerfile (EB builds the image itself)
+    - cd backend
+    - zip -r "../${VERSION_LABEL}.zip" . -x '.venv/*' '__pycache__/*' '*.pyc' '.env'
+    - cd ..
     - aws s3 cp "${VERSION_LABEL}.zip" "s3://${EB_S3_BUCKET}/${S3_KEY}"
 
     # Create EB application version and deploy
@@ -196,22 +182,9 @@ backend-deploy:
 
 # --- DB Migrations ---
 
-backend-migrate:
-  stage: deploy
-  image: python:3.11
-  rules:
-    - if: $CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"
-      changes:
-        - backend/**/*
-  needs: [backend-deploy]
-  variables:
-    DATABASE_URL: $PROD_DATABASE_URL
-  script:
-    - cd backend
-    - pip install -r requirements.txt
-    - alembic upgrade head
-  environment:
-    name: backend-$CI_COMMIT_REF_SLUG
+# NOTE: Migrations run automatically via on_startup in the EB container.
+# The CI runner cannot reach RDS (private VPC). If needed in the future,
+# run migrations from a bastion host or as an EB container command.
 
 # --- Frontend → S3 + CloudFront ---
 
