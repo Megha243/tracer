@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # ---------------------------------------------------------------------------
-# Tracer backend image — multi-stage, non-root, Python 3.13 slim base.
+# Tracer backend image — multi-stage, non-root, Python 3.11 slim base.
 #
 # Stage 1 (builder): install wheels into a throwaway venv so the runtime
 # image stays free of build toolchains (gcc, dev headers, pip caches).
@@ -10,7 +10,7 @@
 # ---------------------------------------------------------------------------
 
 # ---------- Stage 1: builder ----------
-FROM python:3.13-slim AS builder
+FROM python:3.11-slim AS builder
 
 # Fail fast on shell errors; prevent pip from caching wheels we'll discard
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -36,7 +36,7 @@ RUN pip install --upgrade pip \
 
 
 # ---------- Stage 2: runtime ----------
-FROM python:3.13-slim AS runtime
+FROM python:3.11-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
