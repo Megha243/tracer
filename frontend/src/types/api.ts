@@ -15,7 +15,6 @@ export interface User {
 export interface Tag {
   id: number;
   name: string;
-  issue_id: number;
 }
 
 export interface Comment {

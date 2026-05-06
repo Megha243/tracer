@@ -10,7 +10,7 @@ from app.models.base import GUID, Base, TimestampMixin
 if TYPE_CHECKING:
     from app.models.comment import Comment
     from app.models.project import Project
-    from app.models.tag import Tag
+    from app.models.tag import ProjectTag
     from app.models.user import User
 
 
@@ -56,8 +56,8 @@ class Issue(Base, TimestampMixin):
         Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=True, index=True
     )
 
-    tags: Mapped[list["Tag"]] = relationship(
-        back_populates="issue", cascade="all, delete-orphan", lazy="noload"
+    tags: Mapped[list["ProjectTag"]] = relationship(
+        secondary="issue_tags", lazy="noload"
     )
     comments: Mapped[list["Comment"]] = relationship(
         back_populates="issue", cascade="all, delete-orphan", lazy="noload"

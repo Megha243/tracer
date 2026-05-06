@@ -23,7 +23,7 @@ from app.core.security import hash_password
 from app.models.comment import Comment
 from app.models.issue import Issue
 from app.models.project import PinnedProject, Project, ProjectMember
-from app.models.tag import ProjectTag, Tag
+from app.models.tag import ProjectTag, issue_tags
 from app.models.user import User
 
 # ---------------------------------------------------------------------------
@@ -462,7 +462,7 @@ async def seed(force: bool = False) -> None:
             print("Force mode: truncating all tables...")
             await session.execute(
                 text(
-                    "TRUNCATE comments, tags, project_tags, issues, pinned_projects,"
+                    "TRUNCATE comments, issue_tags, project_tags, issues, pinned_projects,"
                     " project_members, project_invitations,"
                     " projects, refresh_tokens, email_tokens, users"
                     " RESTART IDENTITY CASCADE"
@@ -600,15 +600,36 @@ async def seed(force: bool = False) -> None:
         await session.flush()
         print(f"  Created {len(issues)} issues")
 
-        # --- Tags (per-issue) ---
+        # --- Tags ---
+        # Create project-level tags per project, then assign to issues via issue_tags
         tag_count = 0
         for issue in issues:
+            if issue.project_id is None:
+                continue
             # 1-4 random tags per issue
             n_tags = random.randint(1, 4)
             chosen_tags = random.sample(TAG_NAMES, k=n_tags)
             for tag_name in chosen_tags:
-                tag = Tag(name=tag_name, issue_id=issue.id)
-                session.add(tag)
+                # Find or create the project tag
+                project_id = issue.project_id
+                # Check if we already have this project tag (lookup from DB)
+                from sqlalchemy import select as sa_select
+                stmt = sa_select(ProjectTag).where(
+                    ProjectTag.project_id == project_id,
+                    ProjectTag.name == tag_name,
+                )
+                result = await session.execute(stmt)
+                pt = result.scalar_one_or_none()
+                if pt is None:
+                    pt = ProjectTag(project_id=project_id, name=tag_name)
+                    session.add(pt)
+                    await session.flush()
+                # Insert into association table
+                await session.execute(
+                    issue_tags.insert().values(
+                        issue_id=issue.id, project_tag_id=pt.id
+                    )
+                )
                 tag_count += 1
 
         await session.flush()

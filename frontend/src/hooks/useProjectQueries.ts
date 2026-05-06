@@ -146,7 +146,7 @@ export function useUpdateProjectIssueOptimistic(projectId: number | null) {
           const { tags: tagNames, ...rest } = data;
           const merged = { ...i, ...rest } as Issue;
           if (tagNames !== undefined) {
-            merged.tags = tagNames.map((name, idx) => ({ id: -(idx + 1), name, issue_id: issueId }));
+            merged.tags = tagNames.map((name, idx) => ({ id: -(idx + 1), name }));
           }
           return merged;
         }));

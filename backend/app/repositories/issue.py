@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
 from app.models.issue import Issue
-from app.models.tag import Tag
+from app.models.tag import ProjectTag, issue_tags
 
 
 class IssueRepository:
@@ -60,18 +60,22 @@ class IssueRepository:
             # Escape ILIKE wildcard characters from user input
             escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
             like = f"%{escaped}%"
-            # Search by title OR tag name
+            # Search by title OR tag name (via join table)
             stmt = stmt.where(
                 or_(
                     Issue.title.ilike(like, escape="\\"),
                     Issue.id.in_(
-                        select(Tag.issue_id).where(Tag.name.ilike(like, escape="\\"))
+                        select(issue_tags.c.issue_id)
+                        .join(ProjectTag, issue_tags.c.project_tag_id == ProjectTag.id)
+                        .where(ProjectTag.name.ilike(like, escape="\\"))
                     ),
                 )
             )
         if tag:
             stmt = stmt.where(Issue.id.in_(
-                select(Tag.issue_id).where(Tag.name == tag.strip().lower())
+                select(issue_tags.c.issue_id)
+                .join(ProjectTag, issue_tags.c.project_tag_id == ProjectTag.id)
+                .where(ProjectTag.name == tag.strip().lower())
             ))
         return stmt
 
