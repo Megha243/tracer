@@ -7,6 +7,7 @@ A full-stack issue tracking application with project boards, real-time collabora
 
 **Live Demo:** [https://dfcl7ni0z7odm.cloudfront.net](https://dfcl7ni0z7odm.cloudfront.net)
 **API Docs:** [https://d1nxt5m8re9dsa.cloudfront.net/docs](https://d1nxt5m8re9dsa.cloudfront.net/docs)
+**Demo Login:** `demo@tracer.dev` / `DemoPass1!` (Owner) — [see all demo accounts](#demo-credentials)
 
 ---
 
@@ -304,7 +305,19 @@ Deploys trigger on pushes to `dev` or `main` branches.
 
 ### Demo Credentials
 
-Register a new account at the live URL, or use the Swagger docs at `/docs` to test the API directly.
+Use the following pre-seeded accounts to explore the application:
+
+| Email | Password | Role | Notes |
+|-------|----------|------|-------|
+| `demo@tracer.dev` | `DemoPass1!` | Owner | Full access — can create projects, manage members, delete issues |
+| `dev1@tracer.dev` | `DevPass1!` | Developer | Standard member — can create/edit issues, comment |
+| `dev2@tracer.dev` | `DevPass2!` | Developer | Standard member — use to test multi-user collaboration |
+
+> **Tip:** Log in as `demo@tracer.dev` (Owner) to see all features including project settings, member management, and invitation workflows. Then open a private/incognito window with `dev1@tracer.dev` to test permission boundaries.
+
+> You can also register a new account at the live URL. Email verification is required — check your inbox (or spam folder) after registering.
+
+**Swagger UI:** Visit [`/docs`](https://d1nxt5m8re9dsa.cloudfront.net/docs) to test the API interactively. Click "Authorize" and log in with any demo account above.
 
 ---
 
