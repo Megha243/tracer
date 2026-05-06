@@ -132,10 +132,16 @@ backend-deploy:
   stage: deploy
   image: python:3.11-slim
   rules:
-    - if: $CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "main"
       changes:
         - backend/**/*
         - .gitlab-ci.yml
+      when: manual
+    - if: $CI_COMMIT_BRANCH == "dev"
+      changes:
+        - backend/**/*
+        - .gitlab-ci.yml
+      when: manual
   needs: [backend-build-image]
   before_script:
     - apt-get update -qq && apt-get install -y -qq zip curl > /dev/null
@@ -192,10 +198,16 @@ frontend-deploy-prod:
   stage: deploy
   image: python:3.11-slim
   rules:
-    - if: $CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "main"
       changes:
         - frontend/**/*
         - .gitlab-ci.yml
+      when: manual
+    - if: $CI_COMMIT_BRANCH == "dev"
+      changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
+      when: manual
   needs: [frontend-build]
   before_script:
     - apt-get update -qq && apt-get install -y -qq curl > /dev/null
