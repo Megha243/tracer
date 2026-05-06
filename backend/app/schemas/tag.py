@@ -9,11 +9,13 @@ class TagCreate(TagBase):
     pass
 
 
-class TagRead(TagBase):
+class TagRead(BaseModel):
+    """Read schema for tags attached to an issue (sourced from project_tags)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    issue_id: int
+    name: str
 
 
 # ─── Project-level tags ──────────────────────────────────────────────────────

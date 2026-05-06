@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 from fastapi import HTTPException, status
-from sqlalchemy import distinct, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.issue import Issue
 from app.models.project import Project
-from app.models.tag import ProjectTag, Tag
+from app.models.tag import ProjectTag
 from app.models.user import User, UserRole
 from app.repositories.project import ProjectRepository
 from app.schemas.tag import ProjectTagRead
@@ -42,28 +41,6 @@ class ProjectTagService:
         self, *, project_id: int, current_user: User
     ) -> list[ProjectTagRead]:
         await self._authorize(project_id, current_user)
-
-        # Auto-sync: promote any issue-level tag names that aren't yet in
-        # project_tags so they show up in the management UI.
-        existing_names_stmt = (
-            select(ProjectTag.name).where(ProjectTag.project_id == project_id)
-        )
-        issue_tag_names_stmt = (
-            select(distinct(Tag.name))
-            .join(Issue, Tag.issue_id == Issue.id)
-            .where(Issue.project_id == project_id)
-        )
-        existing_result = await self.db.execute(existing_names_stmt)
-        existing_names = {row[0] for row in existing_result}
-
-        issue_result = await self.db.execute(issue_tag_names_stmt)
-        issue_names = {row[0] for row in issue_result}
-
-        missing = issue_names - existing_names
-        if missing:
-            for name in sorted(missing):
-                self.db.add(ProjectTag(project_id=project_id, name=name))
-            await self.db.commit()
 
         stmt = (
             select(ProjectTag)

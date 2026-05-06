@@ -4,11 +4,12 @@ import logging
 from uuid import UUID
 
 from fastapi import HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import cache_get, cache_invalidate, cache_set, make_cache_key
 from app.models.issue import ALLOWED_STATUS_TRANSITIONS, Issue, IssueStatus
-from app.models.tag import Tag
+from app.models.tag import ProjectTag
 from app.models.user import User, UserRole
 from app.repositories.issue import IssueRepository
 from app.repositories.project import ProjectRepository
@@ -32,8 +33,10 @@ class IssueService:
             created_by=current_user.id,
             project_id=data.project_id,
         )
-        if data.tags:
-            issue.tags = [Tag(name=t.strip()[:50]) for t in data.tags if t.strip()]
+        if data.tags and data.project_id is not None:
+            issue.tags = await self._resolve_tags(
+                project_id=data.project_id, tag_names=data.tags
+            )
         result = await self.repo.create(issue=issue)
         await cache_invalidate("tracer:issues:*")
         return result
@@ -145,7 +148,10 @@ class IssueService:
 
         if data.tags is not None:
             issue.tags.clear()
-            issue.tags = [Tag(name=t.strip()[:50]) for t in data.tags if t.strip()]
+            if data.tags and issue.project_id is not None:
+                issue.tags = await self._resolve_tags(
+                    project_id=issue.project_id, tag_names=data.tags
+                )
 
         result = await self.repo.update(issue=issue)
         await cache_invalidate("tracer:issues:*")
@@ -166,6 +172,35 @@ class IssueService:
                     "allowed": sorted(s.value for s in allowed),
                 },
             )
+
+    async def _resolve_tags(
+        self, *, project_id: int, tag_names: list[str]
+    ) -> list[ProjectTag]:
+        """Resolve tag name strings to ProjectTag objects, creating missing ones."""
+        normalized = list({t.strip().lower()[:50] for t in tag_names if t.strip()})
+        if not normalized:
+            return []
+
+        # Fetch existing project tags matching the names
+        stmt = select(ProjectTag).where(
+            ProjectTag.project_id == project_id,
+            ProjectTag.name.in_(normalized),
+        )
+        result = await self.db.execute(stmt)
+        existing = {tag.name: tag for tag in result.scalars().all()}
+
+        tags: list[ProjectTag] = []
+        for name in normalized:
+            if name in existing:
+                tags.append(existing[name])
+            else:
+                # Auto-create project tag if it doesn't exist yet
+                new_tag = ProjectTag(project_id=project_id, name=name)
+                self.db.add(new_tag)
+                await self.db.flush()
+                tags.append(new_tag)
+
+        return tags
 
     async def delete(self, *, issue_id: int, current_user: User) -> None:
         issue = await self.get(issue_id=issue_id)
