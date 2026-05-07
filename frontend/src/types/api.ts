@@ -50,7 +50,7 @@ export interface IssueCreateRequest {
   description: string;
   status?: IssueStatus;
   priority?: IssuePriority;
-  assignee_id: string;
+  assignee_id?: string | null;
   project_id?: number;
   tags?: string[];
 }

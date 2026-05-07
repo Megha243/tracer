@@ -86,6 +86,28 @@ backend-test:
     - pip install -r requirements.txt
     - pytest -q
 
+e2e-test:
+  stage: test
+  image: mcr.microsoft.com/playwright:v1.59.1-noble
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "dev"
+      when: manual
+      allow_failure: true
+  variables:
+    BASE_URL: "https://dfcl7ni0z7odm.cloudfront.net"
+  script:
+    - npm ci
+    - npx playwright test --reporter=junit > e2e-results.xml || true
+    - npx playwright test
+  artifacts:
+    when: always
+    paths:
+      - playwright-report/
+      - e2e-results.xml
+    reports:
+      junit: e2e-results.xml
+    expire_in: 1 week
+
 # ───────────────────────── BUILD ─────────────────────────────
 
 backend-build-image:
