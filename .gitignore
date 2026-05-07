@@ -93,3 +93,11 @@ Thumbs.db
 ISSUES.md
 AI_CONTEXT.md
 mr-description.md
+
+# =========================
+# Playwright
+# =========================
+playwright-report/
+test-results/
+blob-report/
+e2e/.auth-state.json

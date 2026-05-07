@@ -53,7 +53,7 @@ const CreateIssue = () => {
       title: title.trim(),
       description: description.trim() || "",
       status, priority,
-      assignee_id: assigneeId || "",
+      assignee_id: assigneeId || undefined,
       tags: tags.length > 0 ? tags : undefined,
     };
 
