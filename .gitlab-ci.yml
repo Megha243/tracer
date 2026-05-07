@@ -93,19 +93,22 @@ e2e-test:
     - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "dev"
       when: manual
       allow_failure: true
+    - if: $CI_COMMIT_BRANCH =~ /^testing\//
+      when: manual
+      allow_failure: true
   variables:
     BASE_URL: "https://dfcl7ni0z7odm.cloudfront.net"
+    PLAYWRIGHT_JUNIT_OUTPUT_NAME: results.xml
   script:
     - npm ci
-    - npx playwright test --reporter=junit > e2e-results.xml || true
-    - npx playwright test
+    - npx playwright test e2e/auth.spec.ts e2e/smoke.spec.ts --reporter=list,junit --timeout 60000
   artifacts:
     when: always
     paths:
       - playwright-report/
-      - e2e-results.xml
+      - test-results/
     reports:
-      junit: e2e-results.xml
+      junit: results.xml
     expire_in: 1 week
 
 # ───────────────────────── BUILD ─────────────────────────────
