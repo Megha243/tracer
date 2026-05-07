@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Header, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -31,8 +31,9 @@ async def create_project(
     data: ProjectCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    origin: str | None = Header(default=None),
 ) -> ProjectRead:
-    return await ProjectService(db).create(data=data, current_user=current_user)
+    return await ProjectService(db).create(data=data, current_user=current_user, origin=origin)
 
 
 @router.get("", response_model=list[ProjectRead], summary="List my projects")

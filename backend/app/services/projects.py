@@ -12,6 +12,7 @@ from app.models.user import User, UserRole
 from app.repositories.project import ProjectRepository
 from app.repositories.user import UserRepository
 from app.schemas.project import ProjectCreate, ProjectRead, ProjectUpdate
+from app.services.invitations import InvitationService
 
 
 class ProjectService:
@@ -20,7 +21,9 @@ class ProjectService:
         self.repo = ProjectRepository(db)
         self.users = UserRepository(db)
 
-    async def create(self, *, data: ProjectCreate, current_user: User) -> ProjectRead:
+    async def create(
+        self, *, data: ProjectCreate, current_user: User, origin: str | None = None
+    ) -> ProjectRead:
         project = Project(
             title=data.title,
             description=data.description,
@@ -31,11 +34,22 @@ class ProjectService:
         # Add creator as a member automatically
         await self.repo.add_member(project_id=project.id, user_id=current_user.id)
 
-        # Add invited members by email
-        for email in data.member_emails:
-            user = await self.users.get_by_email(email)
-            if user and user.id != current_user.id:
-                await self.repo.add_member(project_id=project.id, user_id=user.id)
+        # Send invitations to specified emails (not direct membership)
+        if data.member_emails:
+            invitation_svc = InvitationService(self.db)
+            for email in data.member_emails:
+                user = await self.users.get_by_email(email)
+                if user and user.id != current_user.id:
+                    try:
+                        await invitation_svc.invite_member(
+                            project_id=project.id,
+                            email=email,
+                            current_user=current_user,
+                            origin=origin,
+                        )
+                    except HTTPException:
+                        # Skip if invitation fails (already member, pending, etc.)
+                        pass
 
         # Re-fetch with a fresh query to get full member list
         project = await self.repo.get_by_id(project.id)

@@ -1,3 +1,4 @@
+# Tracer CI/CD — lint, test, build, deploy
 stages:
   - lint
   - test

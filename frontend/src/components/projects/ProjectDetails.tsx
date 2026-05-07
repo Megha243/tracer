@@ -1,7 +1,9 @@
 import type { Project } from "../../types/project";
 
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const formatDate = (iso: string) => {
+  const normalized = iso.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(iso) ? iso : iso + "Z";
+  return new Date(normalized).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
+};
 
 const ProjectDetails = ({ project }: { project: Project }) => {
   return (

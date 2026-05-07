@@ -10,7 +10,9 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import { useToast } from "../components/toast";
 
 const formatDateTime = (iso: string): string => {
-  const d = new Date(iso);
+  // Ensure UTC interpretation: append 'Z' if no timezone offset present
+  const normalized = iso.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(iso) ? iso : iso + "Z";
+  const d = new Date(normalized);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 };

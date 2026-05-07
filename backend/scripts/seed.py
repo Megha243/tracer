@@ -510,12 +510,20 @@ async def seed(force: bool = False) -> None:
         # --- Project Members ---
         member_count = 0
         alice = users[0]  # alice_owner — ensure she's a member of every project
+        # Track members per project for assignee validation later
+        project_members: dict[int, list] = {}
         for project in projects:
+            members_list = []
+            # Creator is always a member
+            creator = next((u for u in users if u.id == project.created_by), None)
+            if creator:
+                members_list.append(creator)
             # Add alice to every project she didn't create
             if project.created_by != alice.id:
                 pm = ProjectMember(project_id=project.id, user_id=alice.id)
                 session.add(pm)
                 member_count += 1
+                members_list.append(alice)
             # Add 5-10 random members (excluding creator and alice)
             eligible = [u for u in users if u.id != project.created_by and u.id != alice.id]
             n_members = random.randint(5, min(10, len(eligible)))
@@ -524,6 +532,8 @@ async def seed(force: bool = False) -> None:
                 pm = ProjectMember(project_id=project.id, user_id=user.id)
                 session.add(pm)
                 member_count += 1
+                members_list.append(user)
+            project_members[project.id] = members_list
 
         await session.flush()
         print(f"  Created {member_count} project memberships")
@@ -561,41 +571,56 @@ async def seed(force: bool = False) -> None:
         priorities = ["low", "medium", "high", "critical"]
         issues: list[Issue] = []
 
-        for i, title in enumerate(ISSUE_TITLES):
-            project = projects[i % len(projects)]
-            creator = random.choice(users)
-            assignee = random.choice(users) if random.random() > 0.15 else None
-
-            # Weight statuses: more open/in_progress, fewer closed
-            status_val = random.choices(
-                statuses, weights=[0.40, 0.35, 0.25], k=1
-            )[0]
-            priority_val = random.choices(
-                priorities, weights=[0.15, 0.40, 0.30, 0.15], k=1
-            )[0]
-
-            # Spread creation dates over last 45 days
-            days_ago = random.randint(0, 45)
-            hours_ago = random.randint(0, 23)
-            created = datetime.now(UTC) - timedelta(
-                days=days_ago, hours=hours_ago,
+        # Generate ~20 issues per project (reuse titles across projects)
+        for project in projects:
+            members = project_members.get(project.id, [])
+            if not members:
+                continue
+            n_issues = random.randint(18, 24)
+            chosen_titles = random.sample(
+                ISSUE_TITLES, k=min(n_issues, len(ISSUE_TITLES))
             )
+            for title in chosen_titles:
+                creator = random.choice(members)
+                # Assignee must be a project member (or None)
+                assignee = random.choice(members) if random.random() > 0.15 else None
 
-            desc = ISSUE_DESCRIPTIONS[i] if i < len(ISSUE_DESCRIPTIONS) else None
+                # Weight statuses: more open/in_progress, fewer closed
+                status_val = random.choices(
+                    statuses, weights=[0.40, 0.35, 0.25], k=1
+                )[0]
+                priority_val = random.choices(
+                    priorities, weights=[0.15, 0.40, 0.30, 0.15], k=1
+                )[0]
 
-            issue = Issue(
-                title=title,
-                description=desc,
-                status=status_val,
-                priority=priority_val,
-                assignee_id=assignee.id if assignee else None,
-                created_by=creator.id,
-                project_id=project.id,
-                created_at=created,
-                updated_at=created + timedelta(hours=random.randint(1, 72)),
-            )
-            session.add(issue)
-            issues.append(issue)
+                # Spread creation dates over last 45 days
+                days_ago = random.randint(0, 45)
+                hours_ago = random.randint(0, 23)
+                created = datetime.now(UTC) - timedelta(
+                    days=days_ago, hours=hours_ago,
+                )
+
+                # Use description from pool if available
+                desc_idx = ISSUE_TITLES.index(title)
+                desc = (
+                    ISSUE_DESCRIPTIONS[desc_idx]
+                    if desc_idx < len(ISSUE_DESCRIPTIONS)
+                    else None
+                )
+
+                issue = Issue(
+                    title=title,
+                    description=desc,
+                    status=status_val,
+                    priority=priority_val,
+                    assignee_id=assignee.id if assignee else None,
+                    created_by=creator.id,
+                    project_id=project.id,
+                    created_at=created,
+                    updated_at=created + timedelta(hours=random.randint(1, 72)),
+                )
+                session.add(issue)
+                issues.append(issue)
 
         await session.flush()
         print(f"  Created {len(issues)} issues")
@@ -642,8 +667,10 @@ async def seed(force: bool = False) -> None:
         for issue in issues:
             # 1-8 top-level comments per issue
             n_comments = random.randint(1, 8)
+            # Comment authors should be project members
+            members = project_members.get(issue.project_id, users)
             for _ in range(n_comments):
-                author = random.choice(users)
+                author = random.choice(members)
                 body = random.choice(COMMENT_BODIES)
                 days_after = random.randint(0, 7)
                 created = issue.created_at + timedelta(
@@ -665,12 +692,15 @@ async def seed(force: bool = False) -> None:
         await session.flush()
 
         # --- Nested replies (~50% of comments get 1-3 replies) ---
+        # Build issue→project lookup for reply author selection
+        issue_project_map = {issue.id: issue.project_id for issue in issues}
         for comment in all_comments[:]:
             if random.random() > 0.5:
                 continue
             n_replies = random.randint(1, 3)
+            members = project_members.get(issue_project_map.get(comment.issue_id), users)
             for _ in range(n_replies):
-                author = random.choice(users)
+                author = random.choice(members)
                 body = random.choice(COMMENT_BODIES)
                 created = comment.created_at + timedelta(
                     hours=random.randint(1, 48),

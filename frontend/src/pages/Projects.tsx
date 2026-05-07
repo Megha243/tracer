@@ -5,8 +5,10 @@ import { TableRowSkeleton } from "../components/Skeleton";
 
 const PAGE_SIZE = 10;
 
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+const formatDate = (iso: string) => {
+  const normalized = iso.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(iso) ? iso : iso + "Z";
+  return new Date(normalized).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+};
 
 const Projects = () => {
   const navigate = useNavigate();

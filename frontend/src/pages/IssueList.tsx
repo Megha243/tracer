@@ -16,7 +16,8 @@ const PAGE_SIZE = 20;
 type Filters = { status: IssueStatus | ""; priority: IssuePriority | ""; assignee: string; q: string; tag: string; sort_by: string; sort_order: string };
 
 const formatDate = (iso: string): string => {
-  const d = new Date(iso);
+  const normalized = iso.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(iso) ? iso : iso + "Z";
+  const d = new Date(normalized);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 };

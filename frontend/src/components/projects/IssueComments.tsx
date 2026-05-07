@@ -24,7 +24,9 @@ function buildTree(flat: Comment[]): CommentNode[] {
 }
 
 function timeAgo(iso: string): string {
-  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  // Ensure UTC interpretation: append 'Z' if no timezone offset present
+  const normalized = iso.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(iso) ? iso : iso + "Z";
+  const mins = Math.floor((Date.now() - new Date(normalized).getTime()) / 60000);
   if (mins < 1) return "just now";
   if (mins < 60) return `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
