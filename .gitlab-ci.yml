@@ -1,0 +1,260 @@
+# Tracer CI/CD — lint, test, build, deploy
+stages:
+  - lint
+  - test
+  - build
+  - deploy
+
+default:
+  cache:
+    key:
+      files:
+        - frontend/package-lock.json
+    paths:
+      - frontend/.npm-cache
+
+# ───────────────────────── VARIABLES ─────────────────────────
+# Set these in GitLab → Settings → CI/CD → Variables:
+#
+#   AWS_ACCESS_KEY_ID          – IAM user with S3, CloudFront, EB permissions
+#   AWS_SECRET_ACCESS_KEY      – corresponding secret
+#   AWS_DEFAULT_REGION         – ap-south-1
+#   S3_BUCKET                  – tracer-frontend-prod
+#   CLOUDFRONT_DISTRIBUTION_ID – EZNMFYMYCU9O4
+#   EB_APP_NAME                – tracer-backend-prod
+#   EB_ENV_NAME                – Tracer-backend-prod-env
+#   EB_S3_BUCKET               – elasticbeanstalk-ap-south-1-521544431663
+#   DOCKERHUB_USER             – Docker Hub username
+#   DOCKERHUB_TOKEN            – Docker Hub access token
+#   DATABASE_URL               – production RDS connection string
+#   VITE_API_BASE_URL          – https://d1nxt5m8re9dsa.cloudfront.net
+#   GITLAB_API_TOKEN           – for commit comments
+
+# ───────────────────────── LINT ──────────────────────────────
+
+frontend-lint:
+  stage: lint
+  image: node:20
+  rules:
+    - changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
+  script:
+    - cd frontend
+    - npm ci --cache .npm-cache
+    - npm run lint
+
+backend-lint:
+  stage: lint
+  image: python:3.11
+  rules:
+    - changes:
+        - backend/**/*
+        - .gitlab-ci.yml
+  script:
+    - cd backend
+    - pip install ruff
+    - ruff check .
+
+# ───────────────────────── TEST ──────────────────────────────
+
+frontend-test:
+  stage: test
+  image: node:20
+  rules:
+    - changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
+  script:
+    - cd frontend
+    - npm ci --cache .npm-cache
+    - npm test
+
+backend-test:
+  stage: test
+  image: python:3.11
+  rules:
+    - changes:
+        - backend/**/*
+        - .gitlab-ci.yml
+  variables:
+    DATABASE_URL: "sqlite+aiosqlite:///:memory:"
+    SECRET_KEY: "ci-test-secret"
+    REFRESH_SECRET_KEY: "ci-test-refresh-secret"
+  script:
+    - cd backend
+    - pip install -r requirements.txt
+    - pytest -q
+
+e2e-test:
+  stage: test
+  image: mcr.microsoft.com/playwright:v1.59.1-noble
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "dev"
+      when: manual
+      allow_failure: true
+    - if: $CI_COMMIT_BRANCH =~ /^testing\//
+      when: manual
+      allow_failure: true
+  variables:
+    BASE_URL: "https://dfcl7ni0z7odm.cloudfront.net"
+    PLAYWRIGHT_JUNIT_OUTPUT_NAME: results.xml
+  script:
+    - npm ci
+    - npx playwright test e2e/auth.spec.ts e2e/smoke.spec.ts --reporter=list,junit --timeout 60000
+  artifacts:
+    when: always
+    paths:
+      - playwright-report/
+      - test-results/
+    reports:
+      junit: results.xml
+    expire_in: 1 week
+
+# ───────────────────────── BUILD ─────────────────────────────
+
+backend-build-image:
+  stage: build
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  rules:
+    - changes:
+        - backend/**/*
+        - .gitlab-ci.yml
+  script:
+    - mkdir -p /kaniko/.docker
+    - |
+      AUTH=$(printf "%s:%s" "$DOCKERHUB_USER" "$DOCKERHUB_TOKEN" | base64 | tr -d '\n')
+      printf '{"auths":{"https://index.docker.io/v1/":{"auth":"%s"}}}' "$AUTH" > /kaniko/.docker/config.json
+    - /kaniko/executor
+      --context "$CI_PROJECT_DIR/backend"
+      --dockerfile "$CI_PROJECT_DIR/backend/Dockerfile"
+      --destination "docker.io/$DOCKERHUB_USER/tracer-backend:$CI_COMMIT_SHA"
+      --destination "docker.io/$DOCKERHUB_USER/tracer-backend:latest"
+
+frontend-build:
+  stage: build
+  image: node:20
+  rules:
+    - changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
+  script:
+    - cd frontend
+    - echo "VITE_API_BASE_URL=$VITE_API_BASE_URL" > .env.production
+    - npm ci --cache .npm-cache
+    - npm run build
+  artifacts:
+    paths:
+      - frontend/dist
+    expire_in: 1 week
+
+# ───────────────────────── DEPLOY ────────────────────────────
+
+# --- Backend → Elastic Beanstalk (Docker) ---
+
+backend-deploy:
+  stage: deploy
+  image: python:3.11-slim
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+        - backend/**/*
+        - .gitlab-ci.yml
+      when: manual
+    - if: $CI_COMMIT_BRANCH == "dev"
+      changes:
+        - backend/**/*
+        - .gitlab-ci.yml
+      when: manual
+  needs: [backend-build-image]
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq zip curl > /dev/null
+    - pip install awscli --quiet
+  script:
+    - export VERSION_LABEL="tracer-backend-${CI_COMMIT_SHORT_SHA}-$(date +%s)"
+    - export S3_KEY="tracer-backend/${VERSION_LABEL}.zip"
+
+    # Package backend source + Dockerfile (EB builds the image itself)
+    - cd backend
+    - zip -r "../${VERSION_LABEL}.zip" . -x '.venv/*' '__pycache__/*' '*.pyc' '.env'
+    - cd ..
+    - aws s3 cp "${VERSION_LABEL}.zip" "s3://${EB_S3_BUCKET}/${S3_KEY}"
+
+    # Create EB application version and deploy
+    - |
+      aws elasticbeanstalk create-application-version \
+        --application-name "$EB_APP_NAME" \
+        --version-label "$VERSION_LABEL" \
+        --source-bundle S3Bucket="$EB_S3_BUCKET",S3Key="$S3_KEY" \
+        --no-auto-create-application
+    - |
+      aws elasticbeanstalk update-environment \
+        --environment-name "$EB_ENV_NAME" \
+        --version-label "$VERSION_LABEL"
+
+    # Wait for environment to be ready (up to 5 min)
+    - |
+      aws elasticbeanstalk wait environment-updated \
+        --environment-name "$EB_ENV_NAME" \
+        --version-label "$VERSION_LABEL"
+
+    - echo "✅ Backend deployed to EB — version $VERSION_LABEL"
+
+    # Post commit comment
+    - |
+      curl --silent --request POST \
+        --header "PRIVATE-TOKEN: $GITLAB_API_TOKEN" \
+        --data-urlencode "note=✅ Backend deployed to EB (version $VERSION_LABEL)" \
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/repository/commits/$CI_COMMIT_SHA/comments" || true
+  environment:
+    name: backend-$CI_COMMIT_REF_SLUG
+    url: https://d1nxt5m8re9dsa.cloudfront.net
+
+# --- DB Migrations ---
+
+# NOTE: Migrations run automatically via on_startup in the EB container.
+# The CI runner cannot reach RDS (private VPC). If needed in the future,
+# run migrations from a bastion host or as an EB container command.
+
+# --- Frontend → S3 + CloudFront ---
+
+frontend-deploy-prod:
+  stage: deploy
+  image: python:3.11-slim
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
+      when: manual
+    - if: $CI_COMMIT_BRANCH == "dev"
+      changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
+      when: manual
+  needs: [frontend-build]
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq curl > /dev/null
+    - pip install awscli --quiet
+  script:
+    # Sync built files to S3
+    - aws s3 sync frontend/dist/ "s3://${FRONTEND_S3_BUCKET}" --delete
+
+    # Invalidate CloudFront cache so changes go live immediately
+    - |
+      aws cloudfront create-invalidation \
+        --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" \
+        --paths "/*"
+
+    - echo "✅ Frontend deployed to S3 + CloudFront"
+
+    - |
+      curl --silent --request POST \
+        --header "PRIVATE-TOKEN: $GITLAB_API_TOKEN" \
+        --data-urlencode "note=✅ Frontend deployed to S3/CloudFront" \
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/repository/commits/$CI_COMMIT_SHA/comments" || true
+  environment:
+    name: production
+    url: https://dfcl7ni0z7odm.cloudfront.net

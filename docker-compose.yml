@@ -1,0 +1,102 @@
+# ---------------------------------------------------------------------------
+# Tracer — local development compose (self-contained)
+#
+# Services:
+#   - backend:  FastAPI app (hot-reload via bind mount)
+#   - postgres: local Postgres 16 database
+#   - redis:    Redis 7 for rate-limiting & caching
+#
+# Usage:
+#   docker compose up --build         # first run / after requirements change
+#   docker compose up                 # subsequent runs
+#   docker compose up -d              # detached mode
+#   docker compose logs -f backend    # tail server logs
+#   docker compose down               # stop & remove containers
+#   docker compose down -v            # stop & remove containers + volumes
+#
+# The backend auto-connects to the local Postgres and Redis via the
+# environment variables below. No external DB or manual config needed.
+#
+# Production note: this file favours DX (bind mount + --reload) over
+# production fidelity. For deployment, build the image with
+# `docker build -t tracer-backend ./backend` and run it via your
+# orchestrator of choice (Render/Fly.io/ECS/etc.) — no compose needed.
+# ---------------------------------------------------------------------------
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tracer-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: tracer
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: tracer-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: tracer-backend:dev
+    container_name: tracer-backend
+    # Override .env DATABASE_URL and REDIS_URL to point at the compose services.
+    # Other settings (SECRET_KEY, CORS, etc.) still come from backend/.env.
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/tracer
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      # Host port 8080 -> container 8000. Port 8000 is often taken by
+      # other local services; bump the host side here if 8080 clashes too.
+      - "8080:8000"
+    # Bind-mount the source tree so uvicorn --reload picks up edits without
+    # rebuilding the image. The venv inside the image (/opt/venv) is not
+    # shadowed because we only mount the `app/` and `alembic/` folders.
+    volumes:
+      - ./backend/app:/app/app:ro
+      - ./backend/alembic:/app/alembic:ro
+      - ./backend/alembic.ini:/app/alembic.ini:ro
+    # Override the image's CMD to enable hot-reload for dev.
+    command: >
+      uvicorn app.main:app
+      --host 0.0.0.0
+      --port 8000
+      --reload
+      --reload-dir /app/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/docs"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  pgdata:
