@@ -12,6 +12,15 @@ export interface User {
   created_at: string;
 }
 
+export interface OwnedProject {
+  id: number;
+  title: string;
+}
+
+export interface UserWithProjects extends User {
+  owned_projects: OwnedProject[];
+}
+
 export interface Tag {
   id: number;
   name: string;

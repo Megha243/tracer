@@ -20,6 +20,7 @@ const IssueList = lazy(() => import("../pages/IssueList"));
 const IssueDetail = lazy(() => import("../pages/IssueDetail"));
 const CreateIssue = lazy(() => import("../pages/CreateIssue"));
 const EditIssue = lazy(() => import("../pages/EditIssue"));
+const User = lazy(() => import("../pages/User"));
 const NotFound = lazy(() => import("../pages/NotFound"));
 
 import { PageSpinner } from "../components/Spinner";
@@ -47,6 +48,7 @@ const AppRoutes = () => {
           <Route path="/issues/create" element={<CreateIssue />} />
           <Route path="/issues/:id" element={<IssueDetail />} />
           <Route path="/issues/:id/edit" element={<EditIssue />} />
+          <Route path="/user" element={<User />} />
         </Route>
 
         <Route path="*" element={<NotFound />} />

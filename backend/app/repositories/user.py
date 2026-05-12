@@ -4,6 +4,7 @@ from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.models.user import User
 
@@ -62,3 +63,18 @@ class UserRepository:
         await self.db.commit()
         await self.db.refresh(user)
         return user
+
+    async def list_all_with_projects(
+        self, offset: int = 0, limit: int = 50
+    ) -> list[User]:
+        """Return active users with their owned projects eagerly loaded."""
+        stmt = (
+            select(User)
+            .where(User.is_active.is_(True))
+            .options(selectinload(User.owned_projects))
+            .order_by(User.username)
+            .offset(offset)
+            .limit(limit)
+        )
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())

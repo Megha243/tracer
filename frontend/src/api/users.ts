@@ -1,8 +1,13 @@
-import type { User } from "../types/api";
+import type { User, UserWithProjects } from "../types/api";
 import { api } from "./client";
 
 export async function listUsers(): Promise<User[]> {
   const { data } = await api.get<User[]>("/users");
+  return data;
+}
+
+export async function listUsersWithProjects(): Promise<UserWithProjects[]> {
+  const { data } = await api.get<UserWithProjects[]>("/users/with-projects");
   return data;
 }
 

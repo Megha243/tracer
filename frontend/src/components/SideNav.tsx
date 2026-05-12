@@ -18,6 +18,7 @@ const NAV: SideNavItem[] = [
   { to: "/", label: "Home" },
   { to: "/projects", label: "Projects" },
   { to: "/profile", label: "Profile" },
+  { to: "/user", label: "User" },
 ];
 
 const SideNav = ({ theme, onToggleTheme }: SideNavProps) => {

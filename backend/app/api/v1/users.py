@@ -8,7 +8,7 @@ from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.models.user import User
 from app.repositories.user import UserRepository
-from app.schemas.user import ChangePasswordRequest, UserRead, UserUpdate
+from app.schemas.user import ChangePasswordRequest, UserRead, UserUpdate, UserWithProjects
 from app.services.auth import ProfileService
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -58,6 +58,21 @@ async def list_users(
 ) -> list[UserRead]:
     _ = current_user
     return await UserRepository(db).list_all(offset=offset, limit=limit)
+
+
+@router.get(
+    "/with-projects",
+    response_model=list[UserWithProjects],
+    summary="List all users with their owned projects",
+)
+async def list_users_with_projects(
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[UserWithProjects]:
+    _ = current_user
+    return await UserRepository(db).list_all_with_projects(offset=offset, limit=limit)
 
 
 class CheckEmailsRequest(BaseModel):

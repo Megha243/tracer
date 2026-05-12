@@ -70,3 +70,18 @@ class ChangePasswordRequest(BaseModel):
     @classmethod
     def password_complexity(cls, v: str) -> str:
         return validate_password_complexity(v)
+
+
+class OwnedProjectBrief(BaseModel):
+    """Minimal project info for the users-with-projects listing."""
+
+    id: int
+    title: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class UserWithProjects(UserRead):
+    """UserRead extended with the projects the user owns."""
+
+    owned_projects: list[OwnedProjectBrief] = Field(default_factory=list)

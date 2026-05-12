@@ -15,6 +15,7 @@ from app.models.base import GUID, Base, TimestampMixin
 if TYPE_CHECKING:
     from app.models.comment import Comment
     from app.models.issue import Issue
+    from app.models.project import Project
     from app.models.refresh_token import RefreshToken
 
 
@@ -60,3 +61,8 @@ class User(Base, TimestampMixin):
     )
     # Comments this user authored (FK ondelete=SET NULL)
     comments: Mapped[list[Comment]] = relationship(back_populates="author")
+    # Projects this user created/owns (FK Project.created_by)
+    owned_projects: Mapped[list[Project]] = relationship(
+        back_populates="creator",
+        foreign_keys="Project.created_by",
+    )
